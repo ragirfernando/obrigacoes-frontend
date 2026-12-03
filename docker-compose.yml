@@ -1,0 +1,11 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # URL da API vista pelo navegador (não pela rede do Docker).
+        API_BASE_URL: ${API_BASE_URL:-http://localhost:8080}
+    container_name: obrigacoes-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8081}:80"

@@ -1,0 +1,33 @@
+name: obrigacoes_frontend
+description: "Front-end Flutter do sistema de gerenciamento de obrigações."
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  # HTTP client para a API REST do backend
+  dio: ^5.11.1
+  # Upload de anexos
+  file_picker: ^13.4.1
+  flutter:
+    sdk: flutter
+  # Gerenciamento de estado e injeção de dependências
+  flutter_riverpod: ^3.5.0
+  # Navegação declarativa (URLs no navegador)
+  go_router: ^18.1.5
+  # Formatação de datas
+  intl: ^0.20.3
+  # Widgets Material (separados do SDK desde o Flutter 3.50)
+  material_ui: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  mocktail: ^1.0.5
+  very_good_analysis: ^11.1.0
+
+flutter:
+  uses-material-design: true

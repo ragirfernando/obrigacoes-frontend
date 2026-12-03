@@ -1,0 +1,12 @@
+.git/
+.github/
+.idea/
+.vscode/
+.dart_tool/
+build/
+coverage/
+*.iml
+.env
+Dockerfile
+docker-compose.yml
+README.md
