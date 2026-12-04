@@ -50,7 +50,8 @@ void main() {
     await pumpApp(tester, empresas: empresas);
 
     expect(find.text('Usuários'), findsOneWidget);
-    expect(find.text('Obrigações'), findsOneWidget);
+    // Nome do produto no cabeçalho + item do menu.
+    expect(find.text('Obrigações'), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Recolher menu'));
     await tester.pumpAndSettle();

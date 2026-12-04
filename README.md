@@ -15,24 +15,37 @@ consumindo a API REST do backend.
 
 ## Status
 
-Setup inicial (Flutter Web, Docker/Compose, CI/CD) e telas de **empresas** e **usuários** concluídos.
-As telas de obrigações e anexos são implementadas nas próximas etapas, conforme o quadro do Trello.
+Setup inicial (Flutter Web, Docker/Compose, CI/CD) e telas de **empresas**, **usuários**, **obrigações** e
+**anexos** concluídos.
 
 ## Funcionalidades
 
-Empresas (`/empresas`) e usuários (`/usuarios`), consumindo a API REST do backend:
+Obrigações (`/obrigacoes`), empresas (`/empresas`) e usuários (`/usuarios`), consumindo a API REST do backend.
 
-- **Listagem** paginada com indicação de situação (Ativo/Inativo) e filtros combináveis, enviados à API como
-  parâmetros separados:
-  - sempre visíveis: busca rápida (razão social em empresas, nome em usuários) e situação (Todos/Ativos/Inativos);
-  - painel recolhível **Filtros** (com contador de filtros ativos, **Limpar** e **Aplicar**): CNPJ (com máscara,
-    só em empresas), e-mail e período de cadastro (`criadoEmDe`/`criadoEmAte`, seletor de data em pt-BR). Período
-    invertido é bloqueado no front antes de chamar a API.
+### Empresas e usuários
+
+- **Listagem em tabela**, paginada de 10 em 10, com situação (Ativo/Inativo) e filtros combináveis sempre
+  visíveis, enviados à API como parâmetros separados: busca rápida (razão social em empresas, nome em usuários),
+  situação, CNPJ (com máscara, só em empresas), e-mail e período de cadastro (`criadoEmDe`/`criadoEmAte`, seletor
+  de data em pt-BR), com **Limpar** e **Aplicar**. Período invertido é bloqueado no front antes de chamar a API.
 - **Cadastro e edição** em modal sobre a listagem (um único componente por entidade, usado para cadastrar e para atualizar), com validação local espelhando as regras do backend (obrigatoriedade,
   tamanho, e-mail, CNPJ com dígitos verificadores e máscara).
 - **Ativar e inativar** com confirmação. Registros inativos continuam listados e editáveis para consulta e histórico.
 - **Mensagens de erro da API** exibidas ao usuário: erros de validação por campo aparecem no próprio campo e os
-  demais (conflito, regra de negócio, servidor fora do ar) em avisos na tela.
+  demais (conflito, regra de negócio, servidor fora do ar) em avisos no canto superior direito da tela.
+
+### Obrigações e anexos
+
+- **Listagem em tabela** com título, empresa, responsável, vencimento e status (Pendente, Em andamento,
+  Concluída). Filtros: título, status, empresa, responsável e período de vencimento.
+- **Cadastro e edição** em modal. Empresa e responsável só oferecem registros **ativos**. Na edição, um vínculo
+  atual já inativo continua visível (marcado como inativo) e o backend recusa a gravação se for mantido.
+  Obrigação concluída não pode ser editada (botão desabilitado).
+- **Avançar status** com confirmação, pela listagem ou pelo detalhe, sempre um passo por vez (Pendente → Em
+  andamento → Concluída). Não há como voltar: a regra é garantida pelo backend e o front só oferece o próximo passo.
+- **Detalhe** (`/obrigacoes/:id`) com dados, linha do fluxo de status e anexos.
+- **Anexos**: upload de um ou vários arquivos (até o limite do backend, 10 MB cada), listagem e download com o
+  nome original. O download é feito pelo navegador direto na URL da API (mesma origem, pelo proxy `/api`).
 
 ## Tecnologias utilizadas
 
@@ -40,7 +53,7 @@ Empresas (`/empresas`) e usuários (`/usuarios`), consumindo a API REST do backe
 - flutter_riverpod (estado e injeção de dependências)
 - go_router (navegação com URLs)
 - dio (cliente HTTP)
-- file_picker (seleção de arquivos para anexos)
+- file_picker (seleção de arquivos para anexos) e web (download de anexos no navegador)
 - intl (formatação de datas)
 - very_good_analysis (lints) e mocktail (mocks em testes)
 - Docker (build multi-stage + nginx) e Docker Compose
@@ -117,11 +130,13 @@ terceiros, que não publica todas as versões. Execuções antigas da mesma bran
 │   │   ├── models/           # Pagina, Situacao
 │   │   ├── router/           # go_router (rotas e shell de navegação)
 │   │   ├── theme/            # paleta (AppCores) e ThemeData (AppTheme)
-│   │   └── utils/            # validadores e máscara de CNPJ
+│   │   └── utils/            # validadores, máscara de CNPJ, datas, escolha e download de arquivos
 │   ├── features/
+│   │   ├── obrigacao/        # data/ (obrigação, anexo, status e repositórios) e presentation/ (listagem, modal,
+│   │   │                     #   detalhe com anexos)
 │   │   ├── empresa/          # data/ (modelo e repositório) e presentation/ (listagem e modal de formulário)
 │   │   └── usuario/          # idem
-│   ├── shared/widgets/       # FormularioDialog (casca dos modais), chip de situação, FiltroPainel/PeriodoField (filtros), paginação, erro, feedback
+│   ├── shared/widgets/       # FormularioDialog (casca dos modais), TabelaDados, chip de situação, FiltroPainel/CampoData (filtros), paginação, erro, feedback
 │   ├── app.dart
 │   └── main.dart
 ├── test/                     # testes unitários, de repositório (Dio fake) e de widget (mocktail)
@@ -133,8 +148,6 @@ terceiros, que não publica todas as versões. Execuções antigas da mesma bran
 ├── docker-compose.yml
 └── pubspec.yaml
 ```
-
-Próximas funcionalidades seguem o mesmo padrão: `lib/features/{obrigacao,anexo}` com `data` e `presentation`.
 
 ## Decisões arquiteturais
 
@@ -162,4 +175,6 @@ Próximas funcionalidades seguem o mesmo padrão: `lib/features/{obrigacao,anexo
 - Testes de integração (`integration_test`) e golden tests.
 - Internacionalização completa.
 - Ordenação configurável nas listagens.
+- Arrastar e soltar arquivos, barra de progresso e pré-visualização dos anexos.
+- Filtros por data de cadastro e por descrição nas obrigações (a API já aceita).
 - Debounce na busca em vez de buscar ao pressionar Enter.

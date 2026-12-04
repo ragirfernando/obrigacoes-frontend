@@ -68,12 +68,17 @@ class _EmpresaFiltroBarState extends State<EmpresaFiltroBar> {
     return FiltroPainel(
       dica: 'Buscar por razão social',
       buscaController: _razaoSocial,
-      situacao: _situacao,
+      seletor: SelectFiltro<Situacao>(
+        rotulo: 'Situação',
+        rotuloTodos: 'Todas',
+        valor: _situacao,
+        opcoes: [for (final s in Situacao.values) (s, s.rotulo)],
+        onChanged: (valor) {
+          setState(() => _situacao = valor);
+          _aplicar();
+        },
+      ),
       onBuscar: _aplicar,
-      onSituacao: (valor) {
-        setState(() => _situacao = valor);
-        _aplicar();
-      },
       onAplicar: _aplicar,
       onLimpar: _limpar,
       campos: [

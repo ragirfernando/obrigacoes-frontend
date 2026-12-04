@@ -59,12 +59,17 @@ class _UsuarioFiltroBarState extends State<UsuarioFiltroBar> {
     return FiltroPainel(
       dica: 'Buscar por nome',
       buscaController: _nome,
-      situacao: _situacao,
+      seletor: SelectFiltro<Situacao>(
+        rotulo: 'Situação',
+        rotuloTodos: 'Todas',
+        valor: _situacao,
+        opcoes: [for (final s in Situacao.values) (s, s.rotulo)],
+        onChanged: (valor) {
+          setState(() => _situacao = valor);
+          _aplicar();
+        },
+      ),
       onBuscar: _aplicar,
-      onSituacao: (valor) {
-        setState(() => _situacao = valor);
-        _aplicar();
-      },
       onAplicar: _aplicar,
       onLimpar: _limpar,
       campos: [

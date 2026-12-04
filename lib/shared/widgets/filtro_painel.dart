@@ -1,14 +1,12 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:obrigacoes_frontend/core/models/situacao.dart';
 
 class FiltroPainel extends StatelessWidget {
   const new({
     required this.dica,
     required this.buscaController,
-    required this.situacao,
+    required this.seletor,
     required this.campos,
     required this.onBuscar,
-    required this.onSituacao,
     required this.onAplicar,
     required this.onLimpar,
     super.key,
@@ -16,11 +14,10 @@ class FiltroPainel extends StatelessWidget {
 
   final String dica;
   final TextEditingController buscaController;
-  final Situacao? situacao;
+  final Widget seletor;
   final List<Widget> campos;
 
   final VoidCallback onBuscar;
-  final ValueChanged<Situacao?> onSituacao;
   final VoidCallback onAplicar;
   final VoidCallback onLimpar;
 
@@ -47,23 +44,6 @@ class FiltroPainel extends StatelessWidget {
         isDense: true,
       ),
     );
-    final campoSituacao = DropdownButtonFormField<Situacao?>(
-      // Recria o campo quando a situação muda por fora (ex.: Limpar).
-      key: ValueKey(situacao),
-      initialValue: situacao,
-      onChanged: onSituacao,
-      decoration: const InputDecoration(
-        labelText: 'Situação',
-        border: OutlineInputBorder(),
-        isDense: true,
-      ),
-      items: const [
-        DropdownMenuItem(child: Text('Todas')),
-        DropdownMenuItem(value: Situacao.ativo, child: Text('Ativo')),
-        DropdownMenuItem(value: Situacao.inativo, child: Text('Inativo')),
-      ],
-    );
-
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -76,18 +56,14 @@ class FiltroPainel extends StatelessWidget {
                 if (restricoes.maxWidth < 520) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      busca,
-                      const SizedBox(height: 16),
-                      campoSituacao,
-                    ],
+                    children: [busca, const SizedBox(height: 16), seletor],
                   );
                 }
                 return Row(
                   children: [
                     Expanded(child: busca),
                     const SizedBox(width: 16),
-                    SizedBox(width: 220, child: campoSituacao),
+                    SizedBox(width: 220, child: seletor),
                   ],
                 );
               },
@@ -139,6 +115,47 @@ class _Grade extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class SelectFiltro<T> extends StatelessWidget {
+  const new({
+    required this.rotulo,
+    required this.valor,
+    required this.opcoes,
+    required this.onChanged,
+    this.rotuloTodos = 'Todos',
+    super.key,
+  });
+
+  final String rotulo;
+  final T? valor;
+  final List<(T, String)> opcoes;
+  final ValueChanged<T?> onChanged;
+  final String rotuloTodos;
+
+  @override
+  Widget build(BuildContext context) {
+    final existe = opcoes.any((o) => o.$1 == valor);
+    return DropdownButtonFormField<T?>(
+      key: ValueKey((valor, opcoes.length)),
+      initialValue: existe ? valor : null,
+      isExpanded: true,
+      onChanged: onChanged,
+      decoration: InputDecoration(
+        labelText: rotulo,
+        border: const OutlineInputBorder(),
+        isDense: true,
+      ),
+      items: [
+        DropdownMenuItem<T?>(child: Text(rotuloTodos)),
+        for (final (valor, texto) in opcoes)
+          DropdownMenuItem<T?>(
+            value: valor,
+            child: Text(texto, overflow: TextOverflow.ellipsis),
+          ),
+      ],
     );
   }
 }
