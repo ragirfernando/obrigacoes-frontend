@@ -70,7 +70,7 @@ class ObrigacaoDetalhePage extends ConsumerWidget {
                 onAvancar: () => _avancar(context, ref, value),
               ),
               const SizedBox(height: 16),
-              _AnexosCard(obrigacaoId: id),
+              _AnexosCard(obrigacaoId: id, editavel: !value.status.finalizada),
             ],
           ),
         ),
@@ -253,9 +253,13 @@ class _Passo extends StatelessWidget {
 }
 
 class _AnexosCard extends ConsumerStatefulWidget {
-  const new({required this.obrigacaoId});
+  const new({required this.obrigacaoId, required this.editavel});
 
   final int obrigacaoId;
+
+  /// Obrigação concluída é imutável: os anexos ficam preservados e o backend
+  /// recusa envio e exclusão (422), então os botões já nascem desabilitados.
+  final bool editavel;
 
   @override
   ConsumerState<_AnexosCard> createState() => _AnexosCardState();
@@ -313,6 +317,36 @@ class _AnexosCardState extends ConsumerState<_AnexosCard> {
     ref.read(baixarArquivoProvider)(url);
   }
 
+  Future<void> _excluir(Anexo anexo) async {
+    final confirmado = await confirmar(
+      context,
+      titulo: 'Excluir anexo',
+      mensagem:
+          '"${anexo.nomeOriginal}" será excluído e não poderá ser '
+          'recuperado.',
+      confirmar: 'Excluir',
+    );
+    if (!confirmado || !mounted) return;
+
+    String? falha;
+    try {
+      await ref
+          .read(anexoRepositoryProvider)
+          .excluir(widget.obrigacaoId, anexo.id);
+    } on ApiException catch (erro) {
+      falha = erro.mensagem;
+    }
+    // Recarrega nos dois casos: se o anexo já não existia (404), a lista
+    // desatualizada se corrige sozinha.
+    ref.invalidate(anexosProvider(widget.obrigacaoId));
+    if (!mounted) return;
+    if (falha == null) {
+      mostrarSucesso(context, 'Anexo excluído.');
+    } else {
+      mostrarErro(context, falha);
+    }
+  }
+
   DataRow _linha(Anexo anexo) => DataRow(
     cells: [
       DataCell(Text(anexo.nomeOriginal)),
@@ -322,11 +356,25 @@ class _AnexosCardState extends ConsumerState<_AnexosCard> {
       DataCell(
         Align(
           alignment: Alignment.centerRight,
-          child: BotaoAcao(
-            tooltip: 'Baixar ${anexo.nomeOriginal}',
-            icone: Icons.download_outlined,
-            cor: AppCores.marinho,
-            onPressed: () => _baixar(anexo),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BotaoAcao(
+                tooltip: 'Baixar ${anexo.nomeOriginal}',
+                icone: Icons.download_outlined,
+                cor: AppCores.marinho,
+                onPressed: () => _baixar(anexo),
+              ),
+              const SizedBox(width: 8),
+              BotaoAcao(
+                tooltip: widget.editavel
+                    ? 'Excluir ${anexo.nomeOriginal}'
+                    : 'Obrigação concluída: anexos não podem ser excluídos',
+                icone: Icons.delete_outline,
+                cor: Theme.of(context).colorScheme.error,
+                onPressed: widget.editavel ? () => _excluir(anexo) : null,
+              ),
+            ],
           ),
         ),
       ),
@@ -359,15 +407,20 @@ class _AnexosCardState extends ConsumerState<_AnexosCard> {
                     ),
                   ),
                 ),
-                FilledButton.icon(
-                  onPressed: _enviando ? null : _enviar,
-                  icon: _enviando
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.upload_file),
-                  label: Text(_enviando ? 'Enviando…' : 'Enviar arquivo'),
+                Tooltip(
+                  message: widget.editavel
+                      ? ''
+                      : 'Obrigação concluída: não é possível enviar anexos',
+                  child: FilledButton.icon(
+                    onPressed: _enviando || !widget.editavel ? null : _enviar,
+                    icon: _enviando
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.upload_file),
+                    label: Text(_enviando ? 'Enviando…' : 'Enviar arquivo'),
+                  ),
                 ),
               ],
             ),

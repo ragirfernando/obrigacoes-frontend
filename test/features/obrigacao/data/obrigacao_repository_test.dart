@@ -181,6 +181,37 @@ void main() {
       expect(anexo.id, 9);
     });
 
+    test('excluir faz DELETE no anexo da obrigação', () async {
+      final adapter = FakeAdapter(status: 204, corpo: null);
+
+      await AnexoRepository(dioCom(adapter)).excluir(5, 9);
+
+      expect(adapter.ultima.method, 'DELETE');
+      expect(adapter.ultima.path, '/api/obrigacoes/5/anexos/9');
+    });
+
+    test('excluir traduz o erro 422 de obrigação concluída', () async {
+      final adapter = FakeAdapter(
+        status: 422,
+        corpo: {
+          'detail': 'Anexo de obrigação concluída não pode ser excluído.',
+        },
+      );
+
+      expect(
+        () => AnexoRepository(dioCom(adapter)).excluir(5, 9),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.status, 'status', 422)
+              .having(
+                (e) => e.mensagem,
+                'mensagem',
+                'Anexo de obrigação concluída não pode ser excluído.',
+              ),
+        ),
+      );
+    });
+
     test('urlDownload usa o caminho devolvido pela API', () {
       final anexo = Anexo.fromJson(_anexoJson);
 
