@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:obrigacoes_frontend/core/http/api_client.dart';
 import 'package:obrigacoes_frontend/core/http/api_exception.dart';
 import 'package:obrigacoes_frontend/core/models/pagina.dart';
+import 'package:obrigacoes_frontend/core/models/situacao.dart';
 import 'package:obrigacoes_frontend/features/empresa/data/empresa.dart';
 
 final empresaRepositoryProvider = Provider<EmpresaRepository>(
@@ -13,6 +14,7 @@ class EmpresaRepository {
   new(this._dio);
 
   static const tamanhoPagina = 10;
+  static const tamanhoMaximo = 100;
   static const _caminho = '/api/empresas';
 
   final Dio _dio;
@@ -20,17 +22,26 @@ class EmpresaRepository {
   Future<Pagina<Empresa>> listar({
     EmpresaFiltro filtro = const EmpresaFiltro(),
     int pagina = 0,
+    int tamanho = tamanhoPagina,
   }) => requisitar(() async {
     final resposta = await _dio.get<Map<String, dynamic>>(
       _caminho,
       queryParameters: {
         'pagina': pagina,
-        'tamanho': tamanhoPagina,
+        'tamanho': tamanho,
         ...filtro.toQuery(),
       },
     );
     return Pagina.fromJson(resposta.data!, Empresa.fromJson);
   });
+
+  Future<List<Empresa>> listarOpcoes({bool apenasAtivos = false}) async {
+    final pagina = await listar(
+      filtro: EmpresaFiltro(situacao: apenasAtivos ? Situacao.ativo : null),
+      tamanho: tamanhoMaximo,
+    );
+    return pagina.conteudo;
+  }
 
   Future<Empresa> buscar(int id) => requisitar(() async {
     final resposta = await _dio.get<Map<String, dynamic>>('$_caminho/$id');

@@ -55,14 +55,14 @@ class AcoesLinha extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _Acao(
+        BotaoAcao(
           tooltip: 'Editar',
           icone: Icons.edit_outlined,
           cor: AppCores.marinho,
           onPressed: onEditar,
         ),
         const SizedBox(width: 8),
-        _Acao(
+        BotaoAcao(
           tooltip: ativo ? 'Inativar' : 'Ativar',
           icone: ativo ? Icons.block : Icons.check_circle_outline,
           cor: ativo ? vermelho : _verde,
@@ -73,18 +73,19 @@ class AcoesLinha extends StatelessWidget {
   }
 }
 
-class _Acao extends StatelessWidget {
+class BotaoAcao extends StatelessWidget {
   const new({
     required this.tooltip,
     required this.icone,
     required this.cor,
     required this.onPressed,
+    super.key,
   });
 
   final String tooltip;
   final IconData icone;
   final Color cor;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {

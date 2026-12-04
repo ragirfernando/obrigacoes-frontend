@@ -11,6 +11,7 @@ class _Destino {
 }
 
 const _destinos = [
+  _Destino('/obrigacoes', 'Obrigações', Icons.assignment_outlined),
   _Destino('/empresas', 'Empresas', Icons.business_outlined),
   _Destino('/usuarios', 'Usuários', Icons.people_outline),
 ];
