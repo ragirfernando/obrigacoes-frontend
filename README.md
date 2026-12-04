@@ -15,9 +15,24 @@ consumindo a API REST do backend.
 
 ## Status
 
-Setup inicial concluído: projeto Flutter Web, dependências base, análise estática, Docker/Compose e CI/CD configurados.
-As telas de domínio (empresas, usuários, obrigações e anexos) são implementadas nas próximas etapas, conforme o
-quadro do Trello.
+Setup inicial (Flutter Web, Docker/Compose, CI/CD) e telas de **empresas** e **usuários** concluídos.
+As telas de obrigações e anexos são implementadas nas próximas etapas, conforme o quadro do Trello.
+
+## Funcionalidades
+
+Empresas (`/empresas`) e usuários (`/usuarios`), consumindo a API REST do backend:
+
+- **Listagem** paginada com indicação de situação (Ativo/Inativo) e filtros combináveis, enviados à API como
+  parâmetros separados:
+  - sempre visíveis: busca rápida (razão social em empresas, nome em usuários) e situação (Todos/Ativos/Inativos);
+  - painel recolhível **Filtros** (com contador de filtros ativos, **Limpar** e **Aplicar**): CNPJ (com máscara,
+    só em empresas), e-mail e período de cadastro (`criadoEmDe`/`criadoEmAte`, seletor de data em pt-BR). Período
+    invertido é bloqueado no front antes de chamar a API.
+- **Cadastro e edição** em modal sobre a listagem (um único componente por entidade, usado para cadastrar e para atualizar), com validação local espelhando as regras do backend (obrigatoriedade,
+  tamanho, e-mail, CNPJ com dígitos verificadores e máscara).
+- **Ativar e inativar** com confirmação. Registros inativos continuam listados e editáveis para consulta e histórico.
+- **Mensagens de erro da API** exibidas ao usuário: erros de validação por campo aparecem no próprio campo e os
+  demais (conflito, regra de negócio, servidor fora do ar) em avisos na tela.
 
 ## Tecnologias utilizadas
 
@@ -35,7 +50,8 @@ quadro do Trello.
 
 ### Com Docker Compose
 
-Pré-requisito: Docker com Compose. O backend deve estar rodando (veja o README do `obrigacoes-backend`).
+Pré-requisito: Docker com Compose. O backend deve estar rodando e publicado em `localhost:8080`
+(veja o README do `obrigacoes-backend`).
 
 ```bash
 docker compose up -d --build
@@ -47,12 +63,14 @@ Para parar: `docker compose down`.
 
 ### Local
 
-Pré-requisito: Flutter 3.50 (stable) com Chrome.
+Pré-requisitos: Flutter 3.50 (stable) com Chrome e o backend em `localhost:8080`.
 
 ```bash
 flutter pub get
-flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080
+flutter run -d chrome
 ```
+
+O `web_dev_config.yaml` encaminha as chamadas `/api` do app para `http://localhost:8080`.
 
 ### Testes e validação
 
@@ -68,11 +86,14 @@ Copie `.env.example` para `.env` se quiser alterar algum valor (todos têm defau
 
 | Variável | Default | Descrição |
 |---|---|---|
-| `API_BASE_URL` | `http://localhost:8080` | URL da API REST, injetada em tempo de build via `--dart-define` |
 | `WEB_PORT` | `8081` | Porta exposta no host pelo container nginx |
+| `API_UPSTREAM` | `http://host.docker.internal:8080` | Backend para onde o nginx encaminha `/api` (em tempo de execução) |
+| `API_BASE_URL` | _(vazio)_ | URL absoluta da API, injetada em build via `--dart-define`. Vazio = mesma origem (`/api`) |
 
-Como o app roda no navegador, `API_BASE_URL` precisa ser um endereço acessível pela máquina do usuário (não o nome
-do serviço na rede do Docker). O backend precisa liberar CORS para a origem do front-end.
+O app chama `/api/...` na própria origem e um proxy encaminha para o backend: o nginx no Docker
+(`nginx/default.conf.template`) e o `web_dev_config.yaml` no `flutter run`. Assim o navegador nunca faz requisição
+cross-origin e o backend não precisa habilitar CORS. Se o backend estiver em outra rede do Docker, ajuste
+`API_UPSTREAM` (ex.: `http://obrigacoes-api:8080`).
 
 ## CI/CD (GitHub Actions)
 
@@ -90,28 +111,46 @@ terceiros, que não publica todas as versões. Execuções antigas da mesma bran
 .
 ├── .github/workflows/        # ci.yml (format/analyze/test/build) e cd.yml (publicação da imagem)
 ├── lib/
-│   ├── core/config/env.dart  # configurações via --dart-define
+│   ├── core/
+│   │   ├── config/           # env.dart (--dart-define)
+│   │   ├── http/             # cliente Dio e ApiException (erros da API)
+│   │   ├── models/           # Pagina, Situacao
+│   │   ├── router/           # go_router (rotas e shell de navegação)
+│   │   ├── theme/            # paleta (AppCores) e ThemeData (AppTheme)
+│   │   └── utils/            # validadores e máscara de CNPJ
+│   ├── features/
+│   │   ├── empresa/          # data/ (modelo e repositório) e presentation/ (listagem e modal de formulário)
+│   │   └── usuario/          # idem
+│   ├── shared/widgets/       # FormularioDialog (casca dos modais), chip de situação, FiltroPainel/PeriodoField (filtros), paginação, erro, feedback
+│   ├── app.dart
 │   └── main.dart
-├── test/                     # testes de widget e unitários
+├── test/                     # testes unitários, de repositório (Dio fake) e de widget (mocktail)
+├── nginx/                    # template do nginx (SPA + proxy /api)
 ├── web/                      # index.html, manifest e ícones
+├── web_dev_config.yaml       # proxy /api no flutter run
 ├── analysis_options.yaml     # very_good_analysis
 ├── Dockerfile                # build Flutter Web + nginx
 ├── docker-compose.yml
-├── nginx.conf                # fallback de SPA e cache
 └── pubspec.yaml
 ```
 
-Organização planejada do código: `lib/core` (config, cliente HTTP, rotas, tema, tratamento de erros),
-`lib/features/{empresa,usuario,obrigacao,anexo}` (cada uma com `data`, `domain` e `presentation`) e `lib/shared`
-(widgets reutilizáveis).
+Próximas funcionalidades seguem o mesmo padrão: `lib/features/{obrigacao,anexo}` com `data` e `presentation`.
 
 ## Decisões arquiteturais
 
 - **Somente Web**: o público é um escritório de contabilidade usando o sistema no navegador; o build estático é
   servido por nginx no Docker, junto ao backend.
-- **Configuração via `--dart-define`**: a URL da API é definida em tempo de build, sem arquivos de configuração
-  embutidos no bundle.
-- **Riverpod**: estado reativo e injeção de dependências testáveis sem depender do `BuildContext`.
+- **Proxy `/api` em vez de CORS**: o app usa a mesma origem e o nginx (ou o servidor de desenvolvimento do
+  Flutter) encaminha para o backend. `API_BASE_URL` via `--dart-define` continua disponível para apontar para outra URL.
+- **Repositório + `ApiException`**: os repositórios isolam o Dio e convertem erros HTTP (ProblemDetail do backend,
+  incluindo o mapa `erros` por campo) em uma exceção única, exibida de forma consistente nas telas.
+- **Tema centralizado**: `lib/core/theme` concentra a paleta da Player Contabilidade (azul-marinho `#1A2B5C`/`#0A1F44`
+  e laranja `#FFAA00`/`#F88805`, extraídos do CSS do site) e a fonte Inter, empacotada em `assets/fonts` (licença OFL)
+  para não depender de rede.
+- **Riverpod**: estado reativo e injeção de dependências testáveis sem depender do `BuildContext`; nos testes os
+  repositórios são substituídos por mocks.
+- **Erros da API tratados na tela**: erros por campo viram `errorText` do campo (e somem ao editar); os demais vão
+  para SnackBar. Sem retentativas automáticas, o usuário decide tentar de novo.
 - **go_router**: rotas declarativas com URLs reais (deep links e botão voltar do navegador).
 - **Pacotes por funcionalidade**: cada parte do domínio fica coesa, espelhando a organização do backend.
 - **Regras de negócio no backend**: o front-end reflete o fluxo de status das obrigações, mas a validação final é da API.
@@ -122,5 +161,5 @@ Organização planejada do código: `lib/core` (config, cliente HTTP, rotas, tem
 - Autenticação e controle de acesso.
 - Testes de integração (`integration_test`) e golden tests.
 - Internacionalização completa.
-- Paginação e filtros avançados nas listagens.
-- Configuração da URL da API em tempo de execução (sem rebuild da imagem).
+- Ordenação configurável nas listagens.
+- Debounce na busca em vez de buscar ao pressionar Enter.

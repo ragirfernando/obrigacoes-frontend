@@ -31,3 +31,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Inter (licença OFL em assets/fonts/OFL.txt): fonte do site da Player.
+  # Arquivo variável, cobre todos os pesos.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf

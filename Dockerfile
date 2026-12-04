@@ -24,13 +24,17 @@ RUN flutter pub get
 
 COPY . .
 
-ARG API_BASE_URL=http://localhost:8080
+# Vazio = o app chama /api na própria origem (o nginx faz o proxy para o backend).
+ARG API_BASE_URL=
 RUN flutter build web --release --dart-define=API_BASE_URL=${API_BASE_URL}
 
 # ---- Runtime: serve os arquivos estáticos com nginx ----
 FROM nginx:1.27-alpine
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Backend para onde o nginx encaminha /api (pode ser trocado em tempo de execução).
+ENV API_UPSTREAM=http://host.docker.internal:8080
+
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/build/web /usr/share/nginx/html
 
 EXPOSE 80
