@@ -1,5 +1,8 @@
 # obrigacoes-frontend
 
+[![CI](https://github.com/ragirfernando/obrigacoes-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/ragirfernando/obrigacoes-frontend/actions/workflows/ci.yml)
+[![CD](https://github.com/ragirfernando/obrigacoes-frontend/actions/workflows/cd.yml/badge.svg)](https://github.com/ragirfernando/obrigacoes-frontend/actions/workflows/cd.yml)
+
 Front-end em Flutter (Web) para gerenciamento de obrigações contábeis: empresas, usuários, obrigações e anexos,
 consumindo a API REST do backend.
 
@@ -70,6 +73,16 @@ Copie `.env.example` para `.env` se quiser alterar algum valor (todos têm defau
 
 Como o app roda no navegador, `API_BASE_URL` precisa ser um endereço acessível pela máquina do usuário (não o nome
 do serviço na rede do Docker). O backend precisa liberar CORS para a origem do front-end.
+
+## CI/CD (GitHub Actions)
+
+| Workflow | Quando roda | O que faz |
+|---|---|---|
+| `ci.yml` | a cada push (exceto `main`) e a cada pull request | **build-and-test**: Flutter 3.50.1, `dart format`, `flutter analyze`, `flutter test --coverage` e `flutter build web --release` (cobertura publicada como artefato). **docker-build**: valida o build da imagem (Flutter + nginx) |
+| `cd.yml` | a cada push na `main` | reaproveita o `ci.yml` e, se estiver verde, publica a imagem em `ghcr.io/ragirfernando/obrigacoes-frontend` (tags `latest` e `sha`) |
+
+O Dockerfile instala o Flutter pela tag oficial (`FLUTTER_VERSION`, a mesma do CI) em vez de usar uma imagem de
+terceiros, que não publica todas as versões. Execuções antigas da mesma branch são canceladas quando chega um push novo.
 
 ## Estrutura do projeto
 

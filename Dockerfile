@@ -1,5 +1,21 @@
 # ---- Build: compila o Flutter Web ----
-FROM ghcr.io/cirruslabs/flutter:3.50.1 AS build
+# O Flutter é instalado a partir da tag oficial (mesma versão do CI) em vez de uma imagem de terceiros:
+# as imagens prontas (ex.: cirruslabs/flutter) não publicam todas as versões, o que quebrava o build.
+FROM debian:bookworm-slim AS build
+
+ARG FLUTTER_VERSION=3.50.1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git curl unzip xz-utils ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone --depth 1 --branch ${FLUTTER_VERSION} https://github.com/flutter/flutter.git /opt/flutter
+ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}" \
+    FLUTTER_SUPPRESS_ANALYTICS=true \
+    CI=true
+RUN git config --global --add safe.directory /opt/flutter \
+    && flutter config --no-analytics --enable-web \
+    && flutter precache --web
 
 WORKDIR /app
 
