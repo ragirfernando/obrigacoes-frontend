@@ -1,0 +1,6 @@
+# Usado por `flutter run -d chrome`: encaminha /api para o backend local,
+# evitando CORS (o backend não habilita CORS).
+server:
+  proxy:
+    - target: "http://localhost:8080"
+      prefix: "/api"
