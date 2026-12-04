@@ -499,6 +499,92 @@ void main() {
       );
     });
 
+    testWidgets('exclui o anexo depois de confirmar e recarrega a lista', (
+      tester,
+    ) async {
+      when(() => anexos.excluir(5, 9)).thenAnswer((_) async {});
+      await abrirDetalhe(tester);
+
+      await tester.tap(find.byTooltip('Excluir recibo.pdf'));
+      await tester.pumpAndSettle();
+      expect(find.text('Excluir anexo'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Excluir'));
+      await tester.pumpAndSettle();
+
+      verify(() => anexos.excluir(5, 9)).called(1);
+      expect(find.text('Anexo excluído.'), findsOneWidget);
+      verify(() => anexos.listar(5)).called(2);
+    });
+
+    testWidgets('não exclui se o usuário cancelar a confirmação', (
+      tester,
+    ) async {
+      await abrirDetalhe(tester);
+
+      await tester.tap(find.byTooltip('Excluir recibo.pdf'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      verifyNever(() => anexos.excluir(any(), any()));
+      expect(find.text('recibo.pdf'), findsOneWidget);
+    });
+
+    testWidgets('mostra o erro da API se a exclusão for recusada', (
+      tester,
+    ) async {
+      when(() => anexos.excluir(any(), any())).thenAnswer(
+        (_) async => throw const ApiException(
+          'Anexo de obrigação concluída não pode ser excluído.',
+          status: 422,
+        ),
+      );
+      await abrirDetalhe(tester);
+
+      await tester.tap(find.byTooltip('Excluir recibo.pdf'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Excluir'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Anexo de obrigação concluída não pode ser excluído.'),
+        findsOneWidget,
+      );
+      expect(find.text('Anexo excluído.'), findsNothing);
+    });
+
+    testWidgets('obrigação concluída não permite enviar nem excluir anexos', (
+      tester,
+    ) async {
+      when(() => obrigacoes.buscar(6)).thenAnswer((_) async => _concluida);
+      when(() => anexos.listar(6)).thenAnswer((_) async => [_recibo]);
+      await pumpApp(
+        tester,
+        obrigacoes: obrigacoes,
+        anexos: anexos,
+        rota: '/obrigacoes/6',
+      );
+
+      final botao = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byTooltip(
+            'Obrigação concluída: anexos não podem ser excluídos',
+          ),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(botao.onPressed, isNull);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Enviar arquivo'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(find.byTooltip('Baixar recibo.pdf'), findsOneWidget);
+    });
+
     testWidgets('baixa o anexo pela URL da API', (tester) async {
       String? baixada;
       await abrirDetalhe(tester, baixar: (url) => baixada = url);

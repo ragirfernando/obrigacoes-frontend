@@ -46,6 +46,10 @@ Obrigações (`/obrigacoes`), empresas (`/empresas`) e usuários (`/usuarios`), 
 - **Detalhe** (`/obrigacoes/:id`) com dados, linha do fluxo de status e anexos.
 - **Anexos**: upload de um ou vários arquivos (até o limite do backend, 10 MB cada), listagem e download com o
   nome original. O download é feito pelo navegador direto na URL da API (mesma origem, pelo proxy `/api`).
+- **Excluir anexo** com confirmação, na linha do anexo. A lista é recarregada após a exclusão, inclusive se a API
+  responder erro.
+- **Obrigação concluída é imutável também nos anexos**: os botões de enviar e de excluir ficam desabilitados (o
+  backend recusa ambos com 422). Listar e baixar continuam funcionando.
 
 ## Tecnologias utilizadas
 

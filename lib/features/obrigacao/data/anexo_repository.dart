@@ -37,5 +37,8 @@ class AnexoRepository {
         return Anexo.fromJson(resposta.data!);
       });
 
+  Future<void> excluir(int obrigacaoId, int anexoId) =>
+      requisitar(() => _dio.delete<void>('${_caminho(obrigacaoId)}/$anexoId'));
+
   String urlDownload(Anexo anexo) => '${Env.apiBaseUrl}${anexo.urlDownload}';
 }
