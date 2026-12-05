@@ -37,7 +37,7 @@ Obrigações (`/obrigacoes`), empresas (`/empresas`) e usuários (`/usuarios`), 
 ### Obrigações e anexos
 
 - **Listagem em tabela** com título, empresa, responsável, vencimento e status (Pendente, Em andamento,
-  Concluída). Filtros: título, status, empresa, responsável e período de vencimento.
+  Concluída). Filtros: título, descrição, status, empresa, responsável, período de vencimento e período de cadastro.
 - **Cadastro e edição** em modal. Empresa e responsável só oferecem registros **ativos**. Na edição, um vínculo
   atual já inativo continua visível (marcado como inativo) e o backend recusa a gravação se for mantido.
   Obrigação concluída não pode ser editada (botão desabilitado).
@@ -180,5 +180,4 @@ terceiros, que não publica todas as versões. Execuções antigas da mesma bran
 - Internacionalização completa.
 - Ordenação configurável nas listagens.
 - Arrastar e soltar arquivos, barra de progresso e pré-visualização dos anexos.
-- Filtros por data de cadastro e por descrição nas obrigações (a API já aceita).
 - Debounce na busca em vez de buscar ao pressionar Enter.

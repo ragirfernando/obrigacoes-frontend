@@ -50,11 +50,14 @@ void main() {
         pagina: 1,
         filtro: ObrigacaoFiltro(
           titulo: ' dctf ',
+          descricao: ' guia ',
           status: StatusObrigacao.emAndamento,
           empresaId: 1,
           responsavelId: 2,
           vencimentoDe: DateTime(2026, 3),
           vencimentoAte: DateTime(2026, 3, 31),
+          criadoEmDe: DateTime(2026),
+          criadoEmAte: DateTime(2026, 2, 28),
         ),
       );
 
@@ -63,11 +66,14 @@ void main() {
         'pagina': 1,
         'tamanho': 10,
         'titulo': 'dctf',
+        'descricao': 'guia',
         'status': 'EM_ANDAMENTO',
         'empresaId': 1,
         'responsavelId': 2,
         'dataVencimentoDe': '2026-03-01',
         'dataVencimentoAte': '2026-03-31',
+        'criadoEmDe': '2026-01-01',
+        'criadoEmAte': '2026-02-28',
       });
       final obrigacao = pagina.conteudo.single;
       expect(obrigacao.titulo, 'DCTF março');
@@ -244,6 +250,18 @@ void main() {
         );
         expect(invertido.periodoInvalido, isTrue);
         expect(invertido.ativo, isTrue);
+
+        final cadastroInvertido = ObrigacaoFiltro(
+          criadoEmDe: DateTime(2026, 5, 10),
+          criadoEmAte: DateTime(2026, 5),
+        );
+        expect(cadastroInvertido.periodoInvalido, isTrue);
+        expect(cadastroInvertido.ativo, isTrue);
+
+        const soDescricao = ObrigacaoFiltro(descricao: ' guia ');
+        expect(soDescricao.ativo, isTrue);
+        expect(soDescricao.periodoInvalido, isFalse);
+        expect(soDescricao.toQuery(), {'descricao': 'guia'});
       },
     );
 
