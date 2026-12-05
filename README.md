@@ -52,7 +52,8 @@ O app tem três áreas: obrigações (`/obrigacoes`), empresas (`/empresas`) e u
 
 ### Empresas e usuários
 
-- **Listagem em tabela**, paginada de 10 em 10, com situação (Ativo/Inativo).
+- **Listagem em tabela**, paginada de 10 em 10, com situação (Ativo/Inativo). Os registros aparecem dos mais
+  recentes para os mais antigos (ordem definida pela API).
 - **Filtros combináveis**, sempre visíveis e enviados à API como parâmetros separados:
   - busca rápida (razão social em empresas, nome em usuários);
   - situação;
@@ -70,7 +71,8 @@ O app tem três áreas: obrigações (`/obrigacoes`), empresas (`/empresas`) e u
 
 ### Obrigações
 
-- **Listagem em tabela** com título, empresa, responsável, vencimento e status (Pendente, Em andamento, Concluída).
+- **Listagem em tabela** com título, empresa, responsável, vencimento e status (Pendente, Em andamento, Concluída),
+  das mais recentes para as mais antigas.
 - **Filtros**: título, descrição, status, empresa, responsável, período de vencimento e período de cadastro. Empresa
   e responsável são buscados por nome e **incluem inativos**, marcados como "(inativo)", para consultar o histórico.
 - **Cadastro e edição** em modal. Empresa e responsável são campos de **busca** (`Autocomplete`): o usuário digita
