@@ -8,6 +8,9 @@ String dataBr(DateTime data) =>
     '${_dois(data.day)}/${_dois(data.month)}/'
     '${data.year.toString().padLeft(4, '0')}';
 
+String dataHoraBr(DateTime data) =>
+    '${dataBr(data)} ${_dois(data.hour)}:${_dois(data.minute)}';
+
 bool periodoInvertido(DateTime? de, DateTime? ate) =>
     de != null &&
     ate != null &&

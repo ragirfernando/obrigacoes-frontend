@@ -14,7 +14,7 @@ class EmpresaRepository {
   new(this._dio);
 
   static const tamanhoPagina = 10;
-  static const tamanhoMaximo = 100;
+  static const tamanhoBusca = 20;
   static const _caminho = '/api/empresas';
 
   final Dio _dio;
@@ -35,10 +35,19 @@ class EmpresaRepository {
     return Pagina.fromJson(resposta.data!, Empresa.fromJson);
   });
 
-  Future<List<Empresa>> listarOpcoes({bool apenasAtivos = false}) async {
+  /// Busca por razão social (contém, sem diferenciar maiúsculas) para os campos
+  /// de seleção. Traz só as primeiras [tamanhoBusca] correspondências; com
+  /// [apenasAtivos], inativas nem chegam a ser oferecidas.
+  Future<List<Empresa>> buscarOpcoes(
+    String termo, {
+    bool apenasAtivos = false,
+  }) async {
     final pagina = await listar(
-      filtro: EmpresaFiltro(situacao: apenasAtivos ? Situacao.ativo : null),
-      tamanho: tamanhoMaximo,
+      filtro: EmpresaFiltro(
+        razaoSocial: termo,
+        situacao: apenasAtivos ? Situacao.ativo : null,
+      ),
+      tamanho: tamanhoBusca,
     );
     return pagina.conteudo;
   }

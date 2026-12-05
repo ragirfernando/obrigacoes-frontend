@@ -14,7 +14,7 @@ class UsuarioRepository {
   new(this._dio);
 
   static const tamanhoPagina = 10;
-  static const tamanhoMaximo = 100;
+  static const tamanhoBusca = 20;
   static const _caminho = '/api/usuarios';
 
   final Dio _dio;
@@ -35,10 +35,19 @@ class UsuarioRepository {
     return Pagina.fromJson(resposta.data!, Usuario.fromJson);
   });
 
-  Future<List<Usuario>> listarOpcoes({bool apenasAtivos = false}) async {
+  /// Busca por nome (contém, sem diferenciar maiúsculas) para os campos de
+  /// seleção. Traz só as primeiras [tamanhoBusca] correspondências; com
+  /// [apenasAtivos], inativos nem chegam a ser oferecidos.
+  Future<List<Usuario>> buscarOpcoes(
+    String termo, {
+    bool apenasAtivos = false,
+  }) async {
     final pagina = await listar(
-      filtro: UsuarioFiltro(situacao: apenasAtivos ? Situacao.ativo : null),
-      tamanho: tamanhoMaximo,
+      filtro: UsuarioFiltro(
+        nome: termo,
+        situacao: apenasAtivos ? Situacao.ativo : null,
+      ),
+      tamanho: tamanhoBusca,
     );
     return pagina.conteudo;
   }

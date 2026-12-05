@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:obrigacoes_frontend/core/utils/datas.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/status_obrigacao.dart';
 
+@immutable
 class EmpresaResumo {
   const new({required this.id, required this.razaoSocial});
 
@@ -12,8 +13,18 @@ class EmpresaResumo {
 
   final int id;
   final String razaoSocial;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EmpresaResumo &&
+      other.id == id &&
+      other.razaoSocial == razaoSocial;
+
+  @override
+  int get hashCode => Object.hash(id, razaoSocial);
 }
 
+@immutable
 class ResponsavelResumo {
   const new({required this.id, required this.nome});
 
@@ -22,6 +33,13 @@ class ResponsavelResumo {
 
   final int id;
   final String nome;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ResponsavelResumo && other.id == id && other.nome == nome;
+
+  @override
+  int get hashCode => Object.hash(id, nome);
 }
 
 class Obrigacao {
@@ -95,8 +113,8 @@ class ObrigacaoFiltro {
     this.titulo = '',
     this.descricao = '',
     this.status,
-    this.empresaId,
-    this.responsavelId,
+    this.empresa,
+    this.responsavel,
     this.vencimentoDe,
     this.vencimentoAte,
     this.criadoEmDe,
@@ -106,8 +124,10 @@ class ObrigacaoFiltro {
   final String titulo;
   final String descricao;
   final StatusObrigacao? status;
-  final int? empresaId;
-  final int? responsavelId;
+  // Guardam o nome, e não só o id, para a barra de filtros se reconstruir
+  // mostrando o que está filtrado.
+  final EmpresaResumo? empresa;
+  final ResponsavelResumo? responsavel;
   final DateTime? vencimentoDe;
   final DateTime? vencimentoAte;
   final DateTime? criadoEmDe;
@@ -117,8 +137,8 @@ class ObrigacaoFiltro {
       titulo.trim().isNotEmpty ||
       descricao.trim().isNotEmpty ||
       status != null ||
-      empresaId != null ||
-      responsavelId != null ||
+      empresa != null ||
+      responsavel != null ||
       vencimentoDe != null ||
       vencimentoAte != null ||
       criadoEmDe != null ||
@@ -132,8 +152,8 @@ class ObrigacaoFiltro {
     if (titulo.trim().isNotEmpty) 'titulo': titulo.trim(),
     if (descricao.trim().isNotEmpty) 'descricao': descricao.trim(),
     if (status != null) 'status': status!.valor,
-    if (empresaId != null) 'empresaId': empresaId,
-    if (responsavelId != null) 'responsavelId': responsavelId,
+    if (empresa != null) 'empresaId': empresa!.id,
+    if (responsavel != null) 'responsavelId': responsavel!.id,
     if (vencimentoDe != null) 'dataVencimentoDe': dataIso(vencimentoDe!),
     if (vencimentoAte != null) 'dataVencimentoAte': dataIso(vencimentoAte!),
     if (criadoEmDe != null) 'criadoEmDe': dataIso(criadoEmDe!),
@@ -146,8 +166,8 @@ class ObrigacaoFiltro {
       other.titulo == titulo &&
       other.descricao == descricao &&
       other.status == status &&
-      other.empresaId == empresaId &&
-      other.responsavelId == responsavelId &&
+      other.empresa == empresa &&
+      other.responsavel == responsavel &&
       other.vencimentoDe == vencimentoDe &&
       other.vencimentoAte == vencimentoAte &&
       other.criadoEmDe == criadoEmDe &&
@@ -158,8 +178,8 @@ class ObrigacaoFiltro {
     titulo,
     descricao,
     status,
-    empresaId,
-    responsavelId,
+    empresa,
+    responsavel,
     vencimentoDe,
     vencimentoAte,
     criadoEmDe,

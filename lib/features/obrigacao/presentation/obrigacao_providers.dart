@@ -3,32 +3,20 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:obrigacoes_frontend/core/utils/arquivos.dart';
-import 'package:obrigacoes_frontend/features/empresa/data/empresa.dart';
-import 'package:obrigacoes_frontend/features/empresa/data/empresa_repository.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/anexo.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/anexo_repository.dart';
+import 'package:obrigacoes_frontend/features/obrigacao/data/historico_status.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao_repository.dart';
-import 'package:obrigacoes_frontend/features/usuario/data/usuario.dart';
-import 'package:obrigacoes_frontend/features/usuario/data/usuario_repository.dart';
-
-final empresasOpcoesProvider = FutureProvider.autoDispose
-    .family<List<Empresa>, bool>(
-      (ref, apenasAtivas) => ref
-          .watch(empresaRepositoryProvider)
-          .listarOpcoes(apenasAtivos: apenasAtivas),
-    );
-
-final usuariosOpcoesProvider = FutureProvider.autoDispose
-    .family<List<Usuario>, bool>(
-      (ref, apenasAtivos) => ref
-          .watch(usuarioRepositoryProvider)
-          .listarOpcoes(apenasAtivos: apenasAtivos),
-    );
 
 final obrigacaoProvider = FutureProvider.autoDispose.family<Obrigacao, int>(
   (ref, id) => ref.watch(obrigacaoRepositoryProvider).buscar(id),
 );
+
+final historicoProvider = FutureProvider.autoDispose
+    .family<List<HistoricoStatus>, int>(
+      (ref, id) => ref.watch(obrigacaoRepositoryProvider).historico(id),
+    );
 
 final anexosProvider = FutureProvider.autoDispose.family<List<Anexo>, int>(
   (ref, obrigacaoId) => ref.watch(anexoRepositoryProvider).listar(obrigacaoId),
