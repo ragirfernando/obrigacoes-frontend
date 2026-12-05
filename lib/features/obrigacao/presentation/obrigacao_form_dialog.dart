@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obrigacoes_frontend/core/http/api_exception.dart';
 import 'package:obrigacoes_frontend/core/utils/validadores.dart';
-import 'package:obrigacoes_frontend/features/empresa/data/empresa.dart';
+import 'package:obrigacoes_frontend/features/empresa/data/empresa_repository.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao_repository.dart';
-import 'package:obrigacoes_frontend/features/obrigacao/presentation/obrigacao_providers.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/presentation/status_chip.dart';
-import 'package:obrigacoes_frontend/features/usuario/data/usuario.dart';
+import 'package:obrigacoes_frontend/features/usuario/data/usuario_repository.dart';
+import 'package:obrigacoes_frontend/shared/widgets/campo_busca.dart';
 import 'package:obrigacoes_frontend/shared/widgets/feedback.dart';
 import 'package:obrigacoes_frontend/shared/widgets/formulario_dialog.dart';
 import 'package:obrigacoes_frontend/shared/widgets/periodo_field.dart';
@@ -41,8 +41,14 @@ class _ObrigacaoFormDialogState extends ConsumerState<ObrigacaoFormDialog> {
     text: widget.obrigacao?.descricao,
   );
   late DateTime? _vencimento = widget.obrigacao?.dataVencimento;
-  late int? _empresaId = widget.obrigacao?.empresa.id;
-  late int? _responsavelId = widget.obrigacao?.responsavel.id;
+  late OpcaoBusca? _empresa = switch (widget.obrigacao?.empresa) {
+    final e? => OpcaoBusca(id: e.id, rotulo: e.razaoSocial),
+    _ => null,
+  };
+  late OpcaoBusca? _responsavel = switch (widget.obrigacao?.responsavel) {
+    final u? => OpcaoBusca(id: u.id, rotulo: u.nome),
+    _ => null,
+  };
 
   Map<String, String> _errosApi = {};
   String? _erro;
@@ -84,8 +90,8 @@ class _ObrigacaoFormDialogState extends ConsumerState<ObrigacaoFormDialog> {
       titulo: _titulo.text.trim(),
       descricao: _descricao.text.trim(),
       dataVencimento: _vencimento!,
-      empresaId: _empresaId!,
-      responsavelId: _responsavelId!,
+      empresaId: _empresa!.id,
+      responsavelId: _responsavel!.id,
     );
     final repositorio = ref.read(obrigacaoRepositoryProvider);
 
@@ -117,68 +123,25 @@ class _ObrigacaoFormDialogState extends ConsumerState<ObrigacaoFormDialog> {
     }
   }
 
-  /// Opções ativas; na edição mantém o vínculo atual mesmo se já inativo,
-  /// para o campo continuar preenchido (o backend recusa ao salvar).
-  List<DropdownMenuItem<int>> _itens(
-    List<(int, String)> ativos,
-    (int, String)? atual,
-  ) {
-    final todos = [...ativos];
-    if (atual != null && !todos.any((o) => o.$1 == atual.$1)) {
-      todos.add((atual.$1, '${atual.$2} (inativo)'));
-    }
+  Future<List<OpcaoBusca>> _buscarEmpresas(String termo) async {
+    final empresas = await ref
+        .read(empresaRepositoryProvider)
+        .buscarOpcoes(termo, apenasAtivos: true);
     return [
-      for (final (id, texto) in todos)
-        DropdownMenuItem(
-          value: id,
-          child: Text(texto, overflow: TextOverflow.ellipsis),
-        ),
+      for (final e in empresas) OpcaoBusca(id: e.id, rotulo: e.razaoSocial),
     ];
   }
 
-  Widget _seletor({
-    required String rotulo,
-    required String campoApi,
-    required int? valor,
-    required List<DropdownMenuItem<int>> itens,
-    required bool carregando,
-    required ValueChanged<int?> onChanged,
-    required String mensagemObrigatorio,
-  }) {
-    return DropdownButtonFormField<int>(
-      key: ValueKey((rotulo, itens.length)),
-      initialValue: itens.any((i) => i.value == valor) ? valor : null,
-      isExpanded: true,
-      items: itens,
-      onChanged: _salvando || carregando
-          ? null
-          : (novo) {
-              _limparErroApi(campoApi);
-              onChanged(novo);
-            },
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      decoration: InputDecoration(
-        labelText: '$rotulo *',
-        hintText: carregando ? 'Carregando…' : null,
-      ),
-      validator: (v) =>
-          _errosApi[campoApi] ?? (v == null ? mensagemObrigatorio : null),
-    );
+  Future<List<OpcaoBusca>> _buscarResponsaveis(String termo) async {
+    final usuarios = await ref
+        .read(usuarioRepositoryProvider)
+        .buscarOpcoes(termo, apenasAtivos: true);
+    return [for (final u in usuarios) OpcaoBusca(id: u.id, rotulo: u.nome)];
   }
 
   @override
   Widget build(BuildContext context) {
-    final empresas = ref.watch(empresasOpcoesProvider(true));
-    final usuarios = ref.watch(usuariosOpcoesProvider(true));
     final atual = widget.obrigacao;
-
-    final itensEmpresa = _itens([
-      for (final e in empresas.value ?? const <Empresa>[])
-        (e.id, e.razaoSocial),
-    ], atual == null ? null : (atual.empresa.id, atual.empresa.razaoSocial));
-    final itensResponsavel = _itens([
-      for (final u in usuarios.value ?? const <Usuario>[]) (u.id, u.nome),
-    ], atual == null ? null : (atual.responsavel.id, atual.responsavel.nome));
 
     return FormularioDialog(
       titulo: _edicao ? 'Editar obrigação' : 'Nova obrigação',
@@ -213,24 +176,32 @@ class _ObrigacaoFormDialogState extends ConsumerState<ObrigacaoFormDialog> {
               ]),
             ),
             const SizedBox(height: 16),
-            _seletor(
-              rotulo: 'Empresa',
-              campoApi: 'empresaId',
-              valor: _empresaId,
-              itens: itensEmpresa,
-              carregando: empresas.isLoading && !empresas.hasValue,
-              onChanged: (v) => _empresaId = v,
-              mensagemObrigatorio: 'A empresa é obrigatória',
+            CampoBusca(
+              rotulo: 'Empresa *',
+              selecionado: _empresa,
+              buscar: _buscarEmpresas,
+              habilitado: !_salvando,
+              onChanged: (v) {
+                _limparErroApi('empresaId');
+                _empresa = v;
+              },
+              validator: (v) =>
+                  _errosApi['empresaId'] ??
+                  (v == null ? 'A empresa é obrigatória' : null),
             ),
             const SizedBox(height: 16),
-            _seletor(
-              rotulo: 'Responsável',
-              campoApi: 'responsavelId',
-              valor: _responsavelId,
-              itens: itensResponsavel,
-              carregando: usuarios.isLoading && !usuarios.hasValue,
-              onChanged: (v) => _responsavelId = v,
-              mensagemObrigatorio: 'O responsável é obrigatório',
+            CampoBusca(
+              rotulo: 'Responsável *',
+              selecionado: _responsavel,
+              buscar: _buscarResponsaveis,
+              habilitado: !_salvando,
+              onChanged: (v) {
+                _limparErroApi('responsavelId');
+                _responsavel = v;
+              },
+              validator: (v) =>
+                  _errosApi['responsavelId'] ??
+                  (v == null ? 'O responsável é obrigatório' : null),
             ),
             const SizedBox(height: 16),
             Align(

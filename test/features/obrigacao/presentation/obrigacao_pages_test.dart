@@ -8,6 +8,7 @@ import 'package:obrigacoes_frontend/core/models/situacao.dart';
 import 'package:obrigacoes_frontend/core/utils/arquivos.dart';
 import 'package:obrigacoes_frontend/features/empresa/data/empresa.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/anexo.dart';
+import 'package:obrigacoes_frontend/features/obrigacao/data/historico_status.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/status_obrigacao.dart';
 import 'package:obrigacoes_frontend/features/usuario/data/usuario.dart';
@@ -99,17 +100,51 @@ void main() {
       ),
     ).thenAnswer((_) async => paginaDe([_pendente, _concluida]));
     when(() => obrigacoes.buscar(5)).thenAnswer((_) async => _pendente);
+    when(() => obrigacoes.historico(any())).thenAnswer(
+      (_) async => [
+        HistoricoStatus(
+          statusNovo: StatusObrigacao.pendente,
+          alteradoEm: DateTime(2026, 12, 1, 10),
+        ),
+      ],
+    );
     when(() => anexos.listar(5)).thenAnswer((_) async => [_recibo]);
     when(() => anexos.urlDownload(any()))
         .thenReturn('http://api.test/api/obrigacoes/5/anexos/9/download');
 
-    when(() => empresas.listarOpcoes(apenasAtivos: true))
-        .thenAnswer((_) async => [_acme]);
-    when(() => empresas.listarOpcoes())
-        .thenAnswer((_) async => [_acme, _velha]);
-    when(() => usuarios.listarOpcoes(apenasAtivos: true))
-        .thenAnswer((_) async => [_ana]);
-    when(() => usuarios.listarOpcoes()).thenAnswer((_) async => [_ana, _bruno]);
+    // Simula a API: filtra por "contém" e, com apenasAtivos, tira os inativos.
+    when(
+      () => empresas.buscarOpcoes(
+        any(),
+        apenasAtivos: any(named: 'apenasAtivos'),
+      ),
+    ).thenAnswer((invocacao) async {
+      final termo = (invocacao.positionalArguments.first as String)
+          .toLowerCase();
+      final apenasAtivos = invocacao.namedArguments[#apenasAtivos] as bool;
+      return [
+        for (final e in [_acme, _velha])
+          if (e.razaoSocial.toLowerCase().contains(termo) &&
+              (!apenasAtivos || e.situacao == Situacao.ativo))
+            e,
+      ];
+    });
+    when(
+      () => usuarios.buscarOpcoes(
+        any(),
+        apenasAtivos: any(named: 'apenasAtivos'),
+      ),
+    ).thenAnswer((invocacao) async {
+      final termo = (invocacao.positionalArguments.first as String)
+          .toLowerCase();
+      final apenasAtivos = invocacao.namedArguments[#apenasAtivos] as bool;
+      return [
+        for (final u in [_ana, _bruno])
+          if (u.nome.toLowerCase().contains(termo) &&
+              (!apenasAtivos || u.situacao == Situacao.ativo))
+            u,
+      ];
+    });
   });
 
   Future<void> abrirLista(WidgetTester tester) => pumpApp(
@@ -124,6 +159,25 @@ void main() {
   Future<void> escolher(WidgetTester tester, Finder campo, String opcao) async {
     await tester.tap(campo);
     await tester.pumpAndSettle();
+    await tester.tap(find.text(opcao).last);
+    await tester.pumpAndSettle();
+  }
+
+  /// Digita no campo de busca e espera o debounce antes de olhar o resultado.
+  Future<void> digitar(WidgetTester tester, String rotulo, String texto) async {
+    await tester.enterText(find.widgetWithText(TextFormField, rotulo), texto);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+  }
+
+  /// Digita no campo de busca e escolhe a opção que aparece na lista.
+  Future<void> buscarEEscolher(
+    WidgetTester tester,
+    String rotulo,
+    String texto,
+    String opcao,
+  ) async {
+    await digitar(tester, rotulo, texto);
     await tester.tap(find.text(opcao).last);
     await tester.pumpAndSettle();
   }
@@ -215,25 +269,59 @@ void main() {
         ),
       ).called(1);
 
-      await escolher(
-        tester,
-        find.byWidgetPredicate(
-          (w) =>
-              w is DropdownButtonFormField<int?> &&
-              w.decoration.labelText == 'Empresa',
-        ),
-        'Velha S/A',
-      );
+      // No filtro, inativos também aparecem, marcados como tal.
+      await buscarEEscolher(tester, 'Empresa', 've', 'Velha S/A (inativo)');
       await tester.tap(find.text('Aplicar'));
       await tester.pumpAndSettle();
+      verify(() => empresas.buscarOpcoes('ve')).called(1);
       verify(
         () => obrigacoes.listar(
           filtro: const ObrigacaoFiltro(
             status: StatusObrigacao.emAndamento,
-            empresaId: 3,
+            empresa: EmpresaResumo(id: 3, razaoSocial: 'Velha S/A (inativo)'),
           ),
         ),
       ).called(1);
+    });
+
+    testWidgets('filtra por responsável, inclusive inativo', (tester) async {
+      await abrirLista(tester);
+
+      await buscarEEscolher(
+        tester,
+        'Responsável',
+        'br',
+        'Bruno Lima (inativo)',
+      );
+      await tester.tap(find.text('Aplicar'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => obrigacoes.listar(
+          filtro: const ObrigacaoFiltro(
+            responsavel: ResponsavelResumo(id: 4, nome: 'Bruno Lima (inativo)'),
+          ),
+        ),
+      ).called(1);
+    });
+
+    testWidgets('limpar zera a empresa escolhida no filtro', (tester) async {
+      await abrirLista(tester);
+      await buscarEEscolher(tester, 'Empresa', 've', 'Velha S/A (inativo)');
+
+      await tester.tap(find.text('Limpar'));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.widgetWithText(TextFormField, 'Empresa'),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      verify(obrigacoes.listar).called(greaterThanOrEqualTo(1));
     });
 
     testWidgets('filtra por descrição e limpa os filtros', (tester) async {
@@ -281,11 +369,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder seletor(String rotulo) => find.byWidgetPredicate(
-      (w) =>
-          w is DropdownButtonFormField<int> && w.decoration.labelText == rotulo,
-    );
-
     testWidgets('valida os campos obrigatórios sem chamar a API', (
       tester,
     ) async {
@@ -301,28 +384,60 @@ void main() {
       verifyNever(() => obrigacoes.cadastrar(any()));
     });
 
-    testWidgets('oferece só empresas e usuários ativos', (tester) async {
+    testWidgets('só pesquisa com 2 ou mais caracteres', (tester) async {
       await abrirNovo(tester);
 
-      await tester.tap(seletor('Empresa *'));
-      await tester.pumpAndSettle();
-      expect(
-        find.widgetWithText(DropdownMenuItem<int>, 'Velha S/A'),
-        findsNothing,
+      await digitar(tester, 'Empresa *', 'a');
+      await digitar(tester, 'Responsável *', 'a');
+
+      verifyNever(
+        () => empresas.buscarOpcoes(
+          any(),
+          apenasAtivos: any(named: 'apenasAtivos'),
+        ),
       );
-      await tester.tap(find.text('Acme Ltda').last);
+      verifyNever(
+        () => usuarios.buscarOpcoes(
+          any(),
+          apenasAtivos: any(named: 'apenasAtivos'),
+        ),
+      );
+    });
+
+    testWidgets('oferece só empresas e usuários ativos', (tester) async {
+      await abrirNovo(tester);
+      // A tabela atrás do modal já mostra "Velha S/A" e "Bruno Lima".
+      final velhaNaTela = find.text('Velha S/A').evaluate().length;
+      final brunoNaTela = find.text('Bruno Lima').evaluate().length;
+
+      await digitar(tester, 'Empresa *', 've');
+      await digitar(tester, 'Responsável *', 'br');
+
+      verify(() => empresas.buscarOpcoes('ve', apenasAtivos: true)).called(1);
+      verify(() => usuarios.buscarOpcoes('br', apenasAtivos: true)).called(1);
+      expect(find.text('Velha S/A'), findsNWidgets(velhaNaTela));
+      expect(find.text('Bruno Lima'), findsNWidgets(brunoNaTela));
+      expect(find.text('Velha S/A (inativo)'), findsNothing);
+
+      // A lista de um campo fecha quando o foco vai para o outro: confere um
+      // de cada vez. Cada nome aparece também na tabela atrás do modal.
+      await digitar(tester, 'Empresa *', 'ac');
+      expect(find.text('Acme Ltda'), findsNWidgets(2));
+      await digitar(tester, 'Responsável *', 'an');
+      expect(find.text('Ana Souza'), findsNWidgets(2));
+    });
+
+    testWidgets('editar o texto depois de escolher exige escolher de novo', (
+      tester,
+    ) async {
+      await abrirNovo(tester);
+      await buscarEEscolher(tester, 'Empresa *', 'ac', 'Acme Ltda');
+
+      await digitar(tester, 'Empresa *', 'Acme Lt');
+      await tester.tap(find.text('Salvar'));
       await tester.pumpAndSettle();
 
-      await tester.tap(seletor('Responsável *'));
-      await tester.pumpAndSettle();
-      expect(
-        find.widgetWithText(DropdownMenuItem<int>, 'Bruno Lima'),
-        findsNothing,
-      );
-      expect(
-        find.widgetWithText(DropdownMenuItem<int>, 'Ana Souza'),
-        findsOneWidget,
-      );
+      expect(find.text('A empresa é obrigatória'), findsOneWidget);
     });
 
     testWidgets('cadastra com os dados escolhidos e recarrega a lista', (
@@ -336,8 +451,8 @@ void main() {
         find.widgetWithText(TextFormField, 'Título *'),
         '  GIA abril ',
       );
-      await escolher(tester, seletor('Empresa *'), 'Acme Ltda');
-      await escolher(tester, seletor('Responsável *'), 'Ana Souza');
+      await buscarEEscolher(tester, 'Empresa *', 'ac', 'Acme Ltda');
+      await buscarEEscolher(tester, 'Responsável *', 'an', 'Ana Souza');
       await tester.tap(find.text('Vencimento *'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
@@ -381,6 +496,15 @@ void main() {
             ?.text,
         'DCTF março',
       );
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.widgetWithText(TextFormField, 'Empresa *'),
+            )
+            .controller
+            ?.text,
+        'Acme Ltda',
+      );
       await tester.tap(find.text('Salvar'));
       await tester.pumpAndSettle();
 
@@ -418,6 +542,116 @@ void main() {
       expect(find.text('Anexos (1)'), findsOneWidget);
       expect(find.text('recibo.pdf'), findsOneWidget);
       expect(find.text('2.0 KB'), findsOneWidget);
+    });
+
+    testWidgets('mostra a data de cada etapa já alcançada no fluxo', (
+      tester,
+    ) async {
+      when(() => obrigacoes.buscar(5)).thenAnswer(
+        (_) async => Obrigacao(
+          id: 5,
+          titulo: 'DCTF março',
+          dataVencimento: DateTime(2026, 3, 20),
+          status: StatusObrigacao.emAndamento,
+          empresa: const EmpresaResumo(id: 1, razaoSocial: 'Acme Ltda'),
+          responsavel: const ResponsavelResumo(id: 2, nome: 'Ana Souza'),
+        ),
+      );
+      when(() => obrigacoes.historico(5)).thenAnswer(
+        (_) async => [
+          HistoricoStatus(
+            statusNovo: StatusObrigacao.pendente,
+            alteradoEm: DateTime(2026, 12, 1, 10),
+          ),
+          HistoricoStatus(
+            statusAnterior: StatusObrigacao.pendente,
+            statusNovo: StatusObrigacao.emAndamento,
+            alteradoEm: DateTime(2026, 12, 3, 14, 20),
+          ),
+        ],
+      );
+      await abrirDetalhe(tester);
+
+      expect(find.text('01/12/2026 10:00'), findsOneWidget);
+      expect(find.text('03/12/2026 14:20'), findsOneWidget);
+      // Concluída ainda não aconteceu: nenhuma data para ela.
+      expect(
+        find.textContaining(RegExp(r'\d{2}/\d{2}/\d{4} \d{2}:\d{2}')),
+        findsNWidgets(2),
+      );
+    });
+
+    testWidgets('chips e setas do fluxo ficam alinhados na mesma linha', (
+      tester,
+    ) async {
+      when(() => obrigacoes.buscar(5)).thenAnswer(
+        (_) async => Obrigacao(
+          id: 5,
+          titulo: 'DCTF março',
+          dataVencimento: DateTime(2026, 3, 20),
+          status: StatusObrigacao.emAndamento,
+          empresa: const EmpresaResumo(id: 1, razaoSocial: 'Acme Ltda'),
+          responsavel: const ResponsavelResumo(id: 2, nome: 'Ana Souza'),
+        ),
+      );
+      when(() => obrigacoes.historico(5)).thenAnswer(
+        (_) async => [
+          HistoricoStatus(
+            statusNovo: StatusObrigacao.pendente,
+            alteradoEm: DateTime(2026, 12, 1, 10),
+          ),
+          HistoricoStatus(
+            statusAnterior: StatusObrigacao.pendente,
+            statusNovo: StatusObrigacao.emAndamento,
+            alteradoEm: DateTime(2026, 12, 3, 14, 20),
+          ),
+        ],
+      );
+      await abrirDetalhe(tester);
+
+      double centroY(Finder f) => tester.getCenter(f).dy;
+      final pendente = centroY(find.widgetWithText(Chip, 'Pendente'));
+      final andamento = centroY(find.widgetWithText(Chip, 'Em andamento'));
+      final concluida = centroY(find.widgetWithText(Chip, 'Concluída'));
+      expect(andamento, closeTo(pendente, 0.5));
+      expect(concluida, closeTo(pendente, 0.5));
+      final setas = find.byIcon(Icons.chevron_right);
+      expect(setas, findsNWidgets(2));
+      for (var i = 0; i < 2; i++) {
+        expect(centroY(setas.at(i)), closeTo(pendente, 0.5));
+      }
+    });
+
+    testWidgets('recarrega o histórico depois de avançar o status', (
+      tester,
+    ) async {
+      when(() => obrigacoes.alterarStatus(5, StatusObrigacao.emAndamento))
+          .thenAnswer((_) async => _pendente);
+      await abrirDetalhe(tester);
+      verify(() => obrigacoes.historico(5)).called(1);
+
+      await tester.tap(find.text('Avançar para Em andamento'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Avançar'));
+      await tester.pumpAndSettle();
+
+      verify(() => obrigacoes.historico(5)).called(1);
+    });
+
+    testWidgets('sem o histórico, o detalhe continua funcionando sem datas', (
+      tester,
+    ) async {
+      when(() => obrigacoes.historico(5)).thenAnswer(
+        (_) async => throw const ApiException('fora do ar', status: 500),
+      );
+      await abrirDetalhe(tester);
+
+      expect(find.text('DCTF março'), findsOneWidget);
+      expect(find.text('Em andamento'), findsWidgets);
+      expect(
+        find.textContaining(RegExp(r'\d{2}/\d{2}/\d{4} \d{2}:\d{2}')),
+        findsNothing,
+      );
     });
 
     testWidgets('mostra o estado vazio dos anexos', (tester) async {

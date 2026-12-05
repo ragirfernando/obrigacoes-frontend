@@ -17,6 +17,47 @@ const Map<String, Object> _empresaJson = {
 };
 
 void main() {
+  test(
+    'buscarOpcoes pesquisa por razão social, só ativas e no máximo 20',
+    () async {
+      final adapter = FakeAdapter(
+        corpo: {
+          'conteudo': [_empresaJson],
+          'pagina': 0,
+          'tamanho': 20,
+          'totalElementos': 1,
+          'totalPaginas': 1,
+        },
+      );
+
+      final opcoes = await EmpresaRepository(dioCom(adapter))
+          .buscarOpcoes('  acme ', apenasAtivos: true);
+
+      expect(adapter.ultima.path, '/api/empresas');
+      expect(adapter.ultima.queryParameters, {
+        'pagina': 0,
+        'tamanho': 20,
+        'razaoSocial': 'acme',
+        'situacao': 'ATIVO',
+      });
+      expect(opcoes.single.razaoSocial, 'Acme Ltda');
+    },
+  );
+
+  test('buscarOpcoes sem apenasAtivos não filtra a situação', () async {
+    final adapter = FakeAdapter(
+      corpo: {'conteudo': <Object>[], 'totalPaginas': 0},
+    );
+
+    await EmpresaRepository(dioCom(adapter)).buscarOpcoes('acme');
+
+    expect(adapter.ultima.queryParameters, {
+      'pagina': 0,
+      'tamanho': 20,
+      'razaoSocial': 'acme',
+    });
+  });
+
   test('listar envia paginação e lê a página', () async {
     final adapter = FakeAdapter(
       corpo: {

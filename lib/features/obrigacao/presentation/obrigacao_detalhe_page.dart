@@ -6,6 +6,7 @@ import 'package:obrigacoes_frontend/core/theme/app_cores.dart';
 import 'package:obrigacoes_frontend/core/utils/datas.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/anexo.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/anexo_repository.dart';
+import 'package:obrigacoes_frontend/features/obrigacao/data/historico_status.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/status_obrigacao.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/presentation/obrigacao_acoes.dart';
@@ -23,7 +24,9 @@ class ObrigacaoDetalhePage extends ConsumerWidget {
   final int id;
 
   Future<void> _atualizar(WidgetRef ref) {
-    ref.invalidate(obrigacaoProvider(id));
+    ref
+      ..invalidate(obrigacaoProvider(id))
+      ..invalidate(historicoProvider(id));
     return ref.read(obrigacaoListProvider.notifier).recarregar();
   }
 
@@ -48,6 +51,10 @@ class ObrigacaoDetalhePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final obrigacao = ref.watch(obrigacaoProvider(id));
+    // Sem o histórico (carregando ou com erro) o fluxo aparece sem as datas.
+    final datas = datasPorEtapa(
+      ref.watch(historicoProvider(id)).value ?? const [],
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -66,6 +73,7 @@ class ObrigacaoDetalhePage extends ConsumerWidget {
             children: [
               _DadosCard(
                 obrigacao: value,
+                datas: datas,
                 onEditar: () => _editar(context, ref, value),
                 onAvancar: () => _avancar(context, ref, value),
               ),
@@ -89,11 +97,13 @@ class ObrigacaoDetalhePage extends ConsumerWidget {
 class _DadosCard extends StatelessWidget {
   const new({
     required this.obrigacao,
+    required this.datas,
     required this.onEditar,
     required this.onAvancar,
   });
 
   final Obrigacao obrigacao;
+  final Map<StatusObrigacao, DateTime> datas;
   final VoidCallback onEditar;
   final VoidCallback onAvancar;
 
@@ -145,7 +155,7 @@ class _DadosCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            _Fluxo(obrigacao.status),
+            _Fluxo(obrigacao.status, datas),
             const SizedBox(height: 20),
             Wrap(
               spacing: 32,
@@ -209,9 +219,10 @@ class _Info extends StatelessWidget {
 }
 
 class _Fluxo extends StatelessWidget {
-  const new(this.atual);
+  const new(this.atual, this.datas);
 
   final StatusObrigacao atual;
+  final Map<StatusObrigacao, DateTime> datas;
 
   @override
   Widget build(BuildContext context) {
@@ -221,33 +232,76 @@ class _Fluxo extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final status in StatusObrigacao.values) ...[
-          _Passo(status: status, atual: atual),
-          if (status != StatusObrigacao.values.last)
-            const Icon(Icons.chevron_right, size: 18),
+          _Passo(status: status, atual: atual, data: datas[status]),
+          if (status != StatusObrigacao.values.last) const _Seta(),
         ],
       ],
     );
   }
 }
 
+/// Texto invisível ocupa a linha da data quando ela não existe (e na seta),
+/// para todas as etapas terem a mesma altura.
+TextStyle? _estiloData(BuildContext context) {
+  final tema = Theme.of(context);
+  return tema.textTheme.labelSmall?.copyWith(
+    color: tema.colorScheme.onSurfaceVariant,
+  );
+}
+
+/// A seta tem a mesma estrutura da etapa (ícone + linha reservada da data):
+/// como o [Wrap] centraliza os itens, o ícone cai no centro do chip.
+class _Seta extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.chevron_right, size: 18),
+        const SizedBox(height: 2),
+        Text(' ', style: _estiloData(context)),
+      ],
+    );
+  }
+}
+
 class _Passo extends StatelessWidget {
-  const new({required this.status, required this.atual});
+  const new({required this.status, required this.atual, this.data});
 
   final StatusObrigacao status;
   final StatusObrigacao atual;
 
+  /// Quando a etapa foi alcançada; nulo nas etapas futuras ou sem histórico.
+  final DateTime? data;
+
   @override
   Widget build(BuildContext context) {
-    if (status == atual) return StatusChip(status);
+    final tema = Theme.of(context);
+    final cor = tema.colorScheme.onSurfaceVariant;
     final feito = status.index < atual.index;
-    final cor = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Chip(
-      avatar: Icon(feito ? Icons.check : Icons.circle_outlined, size: 16),
-      label: Text(status.rotulo),
-      labelStyle: TextStyle(color: cor),
-      side: const BorderSide(color: AppCores.borda),
-      backgroundColor: Colors.transparent,
-      visualDensity: VisualDensity.compact,
+    final chip = status == atual
+        ? StatusChip(status)
+        : Chip(
+            avatar: Icon(feito ? Icons.check : Icons.circle_outlined, size: 16),
+            label: Text(status.rotulo),
+            labelStyle: TextStyle(color: cor),
+            side: const BorderSide(color: AppCores.borda),
+            backgroundColor: Colors.transparent,
+            visualDensity: VisualDensity.compact,
+          );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chip,
+        const SizedBox(height: 2),
+        Text(
+          data == null ? ' ' : dataHoraBr(data!),
+          style: _estiloData(context),
+        ),
+      ],
     );
   }
 }

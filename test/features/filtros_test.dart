@@ -12,6 +12,11 @@ void main() {
       expect(dataBr(data), '09/03/2026');
     });
 
+    test('dataHoraBr acrescenta hora e minuto com zeros à esquerda', () {
+      expect(dataHoraBr(DateTime(2026, 3, 9, 7, 5)), '09/03/2026 07:05');
+      expect(dataHoraBr(DateTime(2026, 12, 1, 14, 20)), '01/12/2026 14:20');
+    });
+
     test('periodoInvertido só é verdadeiro quando "até" vem antes de "de"', () {
       final a = DateTime(2026, 3, 9);
       final b = DateTime(2026, 3, 10);

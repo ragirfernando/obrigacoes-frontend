@@ -37,13 +37,18 @@ Obrigações (`/obrigacoes`), empresas (`/empresas`) e usuários (`/usuarios`), 
 ### Obrigações e anexos
 
 - **Listagem em tabela** com título, empresa, responsável, vencimento e status (Pendente, Em andamento,
-  Concluída). Filtros: título, descrição, status, empresa, responsável, período de vencimento e período de cadastro.
-- **Cadastro e edição** em modal. Empresa e responsável só oferecem registros **ativos**. Na edição, um vínculo
-  atual já inativo continua visível (marcado como inativo) e o backend recusa a gravação se for mantido.
-  Obrigação concluída não pode ser editada (botão desabilitado).
+  Concluída). Filtros: título, descrição, status, empresa, responsável (busca por nome, **incluindo inativos**, marcados como
+  "(inativo)", para consultar o histórico), período de vencimento e período de cadastro.
+- **Cadastro e edição** em modal. Empresa e responsável são campos de **busca** (`Autocomplete`): o usuário digita
+  parte do nome (a partir de 2 caracteres), o front consulta a API e mostra até 20 correspondências, **só ativas**.
+  Editar o texto depois de escolher desfaz a escolha, então o campo nunca mostra um nome que não corresponde ao id
+  enviado. Na edição, o vínculo atual aparece preenchido mesmo que tenha ficado inativo, e o backend aceita mantê-lo
+  (só recusa **trocar** para um inativo). Obrigação concluída não pode ser editada (botão desabilitado).
 - **Avançar status** com confirmação, pela listagem ou pelo detalhe, sempre um passo por vez (Pendente → Em
   andamento → Concluída). Não há como voltar: a regra é garantida pelo backend e o front só oferece o próximo passo.
-- **Detalhe** (`/obrigacoes/:id`) com dados, linha do fluxo de status e anexos.
+- **Detalhe** (`/obrigacoes/:id`) com dados, linha do fluxo de status e anexos. Embaixo de cada etapa já alcançada
+  aparece a data e a hora em que aconteceu (vem do histórico de status do backend). Se o histórico não carregar, o
+  fluxo aparece normalmente, só sem as datas.
 - **Anexos**: upload de um ou vários arquivos (até o limite do backend, 10 MB cada), listagem e download com o
   nome original. O download é feito pelo navegador direto na URL da API (mesma origem, pelo proxy `/api`).
 - **Excluir anexo** com confirmação, na linha do anexo. A lista é recarregada após a exclusão, inclusive se a API
@@ -159,6 +164,10 @@ terceiros, que não publica todas as versões. Execuções antigas da mesma bran
   servido por nginx no Docker, junto ao backend.
 - **Proxy `/api` em vez de CORS**: o app usa a mesma origem e o nginx (ou o servidor de desenvolvimento do
   Flutter) encaminha para o backend. `API_BASE_URL` via `--dart-define` continua disponível para apontar para outra URL.
+- **Campo de busca em vez de select com tudo carregado**: a API limita a página a 100 registros, então um select
+  carregado de uma vez esconderia, sem aviso, empresas e usuários a partir do 101º. O `CampoBusca`
+  (`lib/shared/widgets/campo_busca.dart`) usa o `Autocomplete` do Flutter, só consulta com 2+ caracteres, espera
+  300 ms sem digitação antes de chamar a API e pede no máximo 20 resultados. Funciona com qualquer volume de dados.
 - **Repositório + `ApiException`**: os repositórios isolam o Dio e convertem erros HTTP (ProblemDetail do backend,
   incluindo o mapa `erros` por campo) em uma exceção única, exibida de forma consistente nas telas.
 - **Tema centralizado**: `lib/core/theme` concentra a paleta da Player Contabilidade (azul-marinho `#1A2B5C`/`#0A1F44`

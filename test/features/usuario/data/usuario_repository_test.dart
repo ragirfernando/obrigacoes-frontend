@@ -13,6 +13,44 @@ const Map<String, Object> _usuarioJson = {
 };
 
 void main() {
+  test('buscarOpcoes pesquisa por nome, só ativos e no máximo 20', () async {
+    final adapter = FakeAdapter(
+      corpo: {
+        'conteudo': [_usuarioJson],
+        'pagina': 0,
+        'tamanho': 20,
+        'totalElementos': 1,
+        'totalPaginas': 1,
+      },
+    );
+
+    final opcoes = await UsuarioRepository(dioCom(adapter))
+        .buscarOpcoes(' ana ', apenasAtivos: true);
+
+    expect(adapter.ultima.path, '/api/usuarios');
+    expect(adapter.ultima.queryParameters, {
+      'pagina': 0,
+      'tamanho': 20,
+      'nome': 'ana',
+      'situacao': 'ATIVO',
+    });
+    expect(opcoes.single.nome, 'Ana Souza');
+  });
+
+  test('buscarOpcoes sem apenasAtivos não filtra a situação', () async {
+    final adapter = FakeAdapter(
+      corpo: {'conteudo': <Object>[], 'totalPaginas': 0},
+    );
+
+    await UsuarioRepository(dioCom(adapter)).buscarOpcoes('ana');
+
+    expect(adapter.ultima.queryParameters, {
+      'pagina': 0,
+      'tamanho': 20,
+      'nome': 'ana',
+    });
+  });
+
   test('listar filtra por nome e situação e lê a página', () async {
     final adapter = FakeAdapter(
       corpo: {

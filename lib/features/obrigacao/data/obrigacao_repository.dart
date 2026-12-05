@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:obrigacoes_frontend/core/http/api_client.dart';
 import 'package:obrigacoes_frontend/core/http/api_exception.dart';
 import 'package:obrigacoes_frontend/core/models/pagina.dart';
+import 'package:obrigacoes_frontend/features/obrigacao/data/historico_status.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/status_obrigacao.dart';
 
@@ -36,6 +37,15 @@ class ObrigacaoRepository {
   Future<Obrigacao> buscar(int id) => requisitar(() async {
     final resposta = await _dio.get<Map<String, dynamic>>('$_caminho/$id');
     return Obrigacao.fromJson(resposta.data!);
+  });
+
+  /// Mudanças de status em ordem cronológica (a primeira é a criação).
+  Future<List<HistoricoStatus>> historico(int id) => requisitar(() async {
+    final resposta = await _dio.get<List<dynamic>>('$_caminho/$id/historico');
+    return (resposta.data ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(HistoricoStatus.fromJson)
+        .toList(growable: false);
   });
 
   Future<Obrigacao> cadastrar(ObrigacaoForm dados) => requisitar(() async {

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obrigacoes_frontend/core/http/api_exception.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/anexo.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/anexo_repository.dart';
+import 'package:obrigacoes_frontend/features/obrigacao/data/historico_status.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao_repository.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/status_obrigacao.dart';
@@ -52,8 +53,8 @@ void main() {
           titulo: ' dctf ',
           descricao: ' guia ',
           status: StatusObrigacao.emAndamento,
-          empresaId: 1,
-          responsavelId: 2,
+          empresa: const EmpresaResumo(id: 1, razaoSocial: 'Acme Ltda'),
+          responsavel: const ResponsavelResumo(id: 2, nome: 'Ana Souza'),
           vencimentoDe: DateTime(2026, 3),
           vencimentoAte: DateTime(2026, 3, 31),
           criadoEmDe: DateTime(2026),
@@ -158,6 +159,65 @@ void main() {
               ),
         ),
       );
+    });
+  });
+
+  group('histórico de status', () {
+    test(
+      'lê as mudanças em ordem, com a criação sem status anterior',
+      () async {
+        final adapter = FakeAdapter(
+          corpo: [
+            {
+              'statusAnterior': null,
+              'statusNovo': 'PENDENTE',
+              'alteradoEm': '2026-12-01T13:00:00Z',
+            },
+            {
+              'statusAnterior': 'PENDENTE',
+              'statusNovo': 'EM_ANDAMENTO',
+              'alteradoEm': '2026-12-03T17:20:00Z',
+            },
+          ],
+        );
+
+        final historico = await ObrigacaoRepository(dioCom(adapter))
+            .historico(5);
+
+        expect(adapter.ultima.method, 'GET');
+        expect(adapter.ultima.path, '/api/obrigacoes/5/historico');
+        expect(historico, hasLength(2));
+        expect(historico[0].statusAnterior, isNull);
+        expect(historico[0].statusNovo, StatusObrigacao.pendente);
+        expect(
+          historico[0].alteradoEm.isAtSameMomentAs(
+            DateTime.utc(2026, 12, 1, 13),
+          ),
+          isTrue,
+        );
+        expect(historico[1].statusAnterior, StatusObrigacao.pendente);
+        expect(historico[1].statusNovo, StatusObrigacao.emAndamento);
+      },
+    );
+
+    test('datasPorEtapa guarda a data de cada etapa alcançada', () {
+      final datas = datasPorEtapa([
+        HistoricoStatus(
+          statusNovo: StatusObrigacao.pendente,
+          alteradoEm: DateTime(2026, 12),
+        ),
+        HistoricoStatus(
+          statusAnterior: StatusObrigacao.pendente,
+          statusNovo: StatusObrigacao.emAndamento,
+          alteradoEm: DateTime(2026, 12, 3),
+        ),
+      ]);
+
+      expect(datas, {
+        StatusObrigacao.pendente: DateTime(2026, 12),
+        StatusObrigacao.emAndamento: DateTime(2026, 12, 3),
+      });
+      expect(datas.containsKey(StatusObrigacao.concluida), isFalse);
     });
   });
 
