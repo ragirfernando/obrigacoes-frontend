@@ -236,6 +236,33 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('filtra por descrição e limpa os filtros', (tester) async {
+      await abrirLista(tester);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Descrição'),
+        'guia mensal',
+      );
+      await tester.tap(find.text('Aplicar'));
+      await tester.pumpAndSettle();
+      verify(
+        () => obrigacoes.listar(
+          filtro: const ObrigacaoFiltro(descricao: 'guia mensal'),
+        ),
+      ).called(1);
+
+      await tester.tap(find.text('Limpar'));
+      await tester.pumpAndSettle();
+      expect(find.text('guia mensal'), findsNothing);
+    });
+
+    testWidgets('oferece o período de cadastro', (tester) async {
+      await abrirLista(tester);
+
+      expect(find.text('Cadastro de'), findsOneWidget);
+      expect(find.text('Cadastro até'), findsOneWidget);
+    });
+
     testWidgets('abre o detalhe ao tocar no título', (tester) async {
       await abrirLista(tester);
 

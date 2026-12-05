@@ -93,56 +93,76 @@ class ObrigacaoForm {
 class ObrigacaoFiltro {
   const new({
     this.titulo = '',
+    this.descricao = '',
     this.status,
     this.empresaId,
     this.responsavelId,
     this.vencimentoDe,
     this.vencimentoAte,
+    this.criadoEmDe,
+    this.criadoEmAte,
   });
 
   final String titulo;
+  final String descricao;
   final StatusObrigacao? status;
   final int? empresaId;
   final int? responsavelId;
   final DateTime? vencimentoDe;
   final DateTime? vencimentoAte;
+  final DateTime? criadoEmDe;
+  final DateTime? criadoEmAte;
 
   bool get ativo =>
       titulo.trim().isNotEmpty ||
+      descricao.trim().isNotEmpty ||
       status != null ||
       empresaId != null ||
       responsavelId != null ||
       vencimentoDe != null ||
-      vencimentoAte != null;
+      vencimentoAte != null ||
+      criadoEmDe != null ||
+      criadoEmAte != null;
 
-  bool get periodoInvalido => periodoInvertido(vencimentoDe, vencimentoAte);
+  bool get periodoInvalido =>
+      periodoInvertido(vencimentoDe, vencimentoAte) ||
+      periodoInvertido(criadoEmDe, criadoEmAte);
 
   Map<String, dynamic> toQuery() => {
     if (titulo.trim().isNotEmpty) 'titulo': titulo.trim(),
+    if (descricao.trim().isNotEmpty) 'descricao': descricao.trim(),
     if (status != null) 'status': status!.valor,
     if (empresaId != null) 'empresaId': empresaId,
     if (responsavelId != null) 'responsavelId': responsavelId,
     if (vencimentoDe != null) 'dataVencimentoDe': dataIso(vencimentoDe!),
     if (vencimentoAte != null) 'dataVencimentoAte': dataIso(vencimentoAte!),
+    if (criadoEmDe != null) 'criadoEmDe': dataIso(criadoEmDe!),
+    if (criadoEmAte != null) 'criadoEmAte': dataIso(criadoEmAte!),
   };
 
   @override
   bool operator ==(Object other) =>
       other is ObrigacaoFiltro &&
       other.titulo == titulo &&
+      other.descricao == descricao &&
       other.status == status &&
       other.empresaId == empresaId &&
       other.responsavelId == responsavelId &&
       other.vencimentoDe == vencimentoDe &&
-      other.vencimentoAte == vencimentoAte;
+      other.vencimentoAte == vencimentoAte &&
+      other.criadoEmDe == criadoEmDe &&
+      other.criadoEmAte == criadoEmAte;
 
   @override
   int get hashCode => Object.hash(
     titulo,
+    descricao,
     status,
     empresaId,
     responsavelId,
     vencimentoDe,
     vencimentoAte,
+    criadoEmDe,
+    criadoEmAte,
   );
 }
