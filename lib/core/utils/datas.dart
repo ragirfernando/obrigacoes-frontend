@@ -11,6 +11,15 @@ String dataBr(DateTime data) =>
 String dataHoraBr(DateTime data) =>
     '${dataBr(data)} ${_dois(data.hour)}:${_dois(data.minute)}';
 
+/// O dia de hoje, sem a hora.
+DateTime hoje() {
+  final agora = DateTime.now();
+  return DateTime(agora.year, agora.month, agora.day);
+}
+
+bool anteriorAHoje(DateTime data) =>
+    DateTime(data.year, data.month, data.day).isBefore(hoje());
+
 bool periodoInvertido(DateTime? de, DateTime? ate) =>
     de != null &&
     ate != null &&

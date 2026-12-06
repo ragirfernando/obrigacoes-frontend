@@ -81,6 +81,9 @@ O app tem três áreas: obrigações (`/obrigacoes`), empresas (`/empresas`) e u
   enviado.
 - **Edição de vínculo inativo**: o vínculo atual aparece preenchido mesmo que tenha ficado inativo, e o backend aceita
   mantê-lo. Só recusa **trocar** para um inativo.
+- **Vencimento não pode ser anterior a hoje** no cadastro, nem ao trocar o vencimento na edição. O calendário não
+  oferece dias passados. Uma obrigação já vencida pode ser editada mantendo o vencimento dela, para corrigir título,
+  empresa, responsável ou descrição. A API aplica a mesma regra (400, no campo).
 - **Obrigação concluída não pode ser editada** (botão desabilitado).
 - **Avançar status** com confirmação, pela listagem ou pelo detalhe, sempre um passo por vez (Pendente → Em
   andamento → Concluída). Não há como voltar: a regra é garantida pelo backend e o front só oferece o próximo passo.
@@ -119,14 +122,14 @@ flowchart LR
 
 ## Testes
 
-141 testes, com cobertura de **92,2% das linhas** (1711 de 1855). A cobertura fica em `coverage/`, que não é
+147 testes, com cobertura de **92,4% das linhas** (1744 de 1888). A cobertura fica em `coverage/`, que não é
 versionada.
 
 | Área | Arquivos de teste | Testes |
 |---|---|---|
 | Modelos, erros e utilitários | `api_exception`, `pagina`, `validadores`, `filtros`, `app_theme` | 35 |
 | Repositórios (Dio fake) | `empresa_repository`, `obrigacao_repository`, `usuario_repository` | 28 |
-| Telas (widget, com mocktail) | `empresa_pages`, `obrigacao_pages`, `usuario_pages` | 64 |
+| Telas (widget, com mocktail) | `empresa_pages`, `obrigacao_pages`, `usuario_pages` | 70 |
 | Widgets compartilhados | `campo_busca`, `formulario_dialog` | 12 |
 | Aplicação | `widget_test` | 2 |
 
@@ -247,6 +250,7 @@ novo.
 | Campo de busca em vez de select com tudo carregado | A API limita a página a 100 registros, então um select carregado de uma vez esconderia, sem aviso, empresas e usuários a partir do 101º. O `CampoBusca` (`lib/shared/widgets/campo_busca.dart`) usa o `Autocomplete` do Flutter, só consulta com 2+ caracteres, espera 300 ms sem digitação antes de chamar a API e pede no máximo 20 resultados. Funciona com qualquer volume de dados |
 | Repositório + `ApiException` | Os repositórios isolam o Dio e convertem erros HTTP em uma exceção única, exibida de forma consistente nas telas |
 | Erros da API tratados na tela | Erros por campo viram `errorText` do campo (e somem ao editar). Os demais viram um aviso no canto superior direito. Sem retentativas automáticas: o usuário decide tentar de novo |
+| Listagens recarregam ao entrar na tela | O estado da listagem (filtro e página) fica no provider entre as navegações, mas a busca é refeita toda vez que a tela é aberta. Assim o que mudou em outra tela, aba ou usuário aparece sem perder os filtros aplicados |
 | Riverpod | Estado reativo e injeção de dependências testáveis sem depender do `BuildContext`. Nos testes, os repositórios são substituídos por mocks |
 | go_router | Rotas declarativas com URLs reais (deep links e botão voltar do navegador) |
 | Pacotes por funcionalidade | Cada parte do domínio fica coesa, espelhando a organização do backend |

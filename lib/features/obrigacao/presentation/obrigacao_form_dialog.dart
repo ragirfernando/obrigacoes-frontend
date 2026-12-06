@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obrigacoes_frontend/core/http/api_exception.dart';
+import 'package:obrigacoes_frontend/core/utils/datas.dart';
 import 'package:obrigacoes_frontend/core/utils/validadores.dart';
 import 'package:obrigacoes_frontend/features/empresa/data/empresa_repository.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao.dart';
@@ -11,6 +12,9 @@ import 'package:obrigacoes_frontend/shared/widgets/campo_busca.dart';
 import 'package:obrigacoes_frontend/shared/widgets/feedback.dart';
 import 'package:obrigacoes_frontend/shared/widgets/formulario_dialog.dart';
 import 'package:obrigacoes_frontend/shared/widgets/periodo_field.dart';
+
+const erroVencimentoAnterior =
+    'A data de vencimento não pode ser anterior a hoje';
 
 Future<bool> abrirObrigacaoForm(
   BuildContext context, {
@@ -79,12 +83,18 @@ class _ObrigacaoFormDialogState extends ConsumerState<ObrigacaoFormDialog> {
   Future<void> _salvar() async {
     _errosApi = {};
     final valido = _formKey.currentState!.validate();
+    // Na edição, manter o vencimento atual é permitido mesmo que ele já tenha
+    // passado: assim uma obrigação vencida pode ter os outros dados corrigidos.
+    final vencimentoAlterado =
+        !_edicao || _vencimento != widget.obrigacao!.dataVencimento;
     setState(
       () => _erroVencimento = _vencimento == null
           ? 'A data de vencimento é obrigatória'
+          : vencimentoAlterado && anteriorAHoje(_vencimento!)
+          ? erroVencimentoAnterior
           : null,
     );
-    if (!valido || _vencimento == null) return;
+    if (!valido || _erroVencimento != null) return;
 
     final dados = ObrigacaoForm(
       titulo: _titulo.text.trim(),
@@ -212,6 +222,7 @@ class _ObrigacaoFormDialogState extends ConsumerState<ObrigacaoFormDialog> {
                   rotulo: 'Vencimento *',
                   valor: _vencimento,
                   erro: _erroVencimento,
+                  primeiraData: hoje(),
                   onChanged: _salvando
                       ? (_) {}
                       : (valor) => setState(() {

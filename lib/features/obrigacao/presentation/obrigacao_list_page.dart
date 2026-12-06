@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,8 +16,27 @@ import 'package:obrigacoes_frontend/shared/widgets/erro_view.dart';
 import 'package:obrigacoes_frontend/shared/widgets/paginacao_bar.dart';
 import 'package:obrigacoes_frontend/shared/widgets/tabela_dados.dart';
 
-class ObrigacaoListPage extends ConsumerWidget {
+class ObrigacaoListPage extends ConsumerStatefulWidget {
   const new({super.key});
+
+  @override
+  ConsumerState<ObrigacaoListPage> createState() => _ObrigacaoListPageState();
+}
+
+class _ObrigacaoListPageState extends ConsumerState<ObrigacaoListPage> {
+  @override
+  void initState() {
+    super.initState();
+    // O provider guarda a última carga entre as navegações. Ao voltar para a
+    // tela, busca de novo mantendo filtro e página. Na primeira entrada o
+    // build() do controller já está buscando, então não repete a chamada.
+    if (ref.read(obrigacaoListProvider).hasValue) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(ref.read(obrigacaoListProvider.notifier).recarregar());
+      });
+    }
+  }
 
   static const _colunas = [
     DataColumn(label: Text('Título')),
@@ -103,7 +124,7 @@ class ObrigacaoListPage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final lista = ref.watch(obrigacaoListProvider);
     final controlador = ref.read(obrigacaoListProvider.notifier);
     final filtro = controlador.filtro;

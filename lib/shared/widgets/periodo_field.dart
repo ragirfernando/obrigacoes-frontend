@@ -11,6 +11,7 @@ class CampoData extends StatelessWidget {
     required this.valor,
     required this.onChanged,
     this.erro,
+    this.primeiraData,
   });
 
   final String rotulo;
@@ -18,12 +19,18 @@ class CampoData extends StatelessWidget {
   final ValueChanged<DateTime?> onChanged;
   final String? erro;
 
+  /// Primeiro dia que o calendário permite escolher (padrão: 01/01/2000).
+  final DateTime? primeiraData;
+
   Future<void> _escolher(BuildContext context) async {
     final agora = DateTime.now();
+    final primeira = primeiraData ?? DateTime(2000);
+    final inicial = valor ?? agora;
     final escolhida = await showDatePicker(
       context: context,
-      initialDate: valor ?? agora,
-      firstDate: DateTime(2000),
+      // O calendário exige a data inicial dentro do intervalo permitido.
+      initialDate: inicial.isBefore(primeira) ? primeira : inicial,
+      firstDate: primeira,
       lastDate: DateTime(agora.year + 1, 12, 31),
       helpText: rotulo,
     );
