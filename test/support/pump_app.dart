@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:obrigacoes_frontend/app.dart';
@@ -27,6 +28,12 @@ Pagina<T> paginaDe<T>(List<T> itens) => Pagina(
   totalElementos: itens.length,
   totalPaginas: 1,
 );
+
+/// Troca de tela como o menu faz, pelo router do app.
+Future<void> navegarPara(WidgetTester tester, String rota) async {
+  GoRouter.of(tester.element(find.byType(Scaffold).first)).go(rota);
+  await tester.pumpAndSettle();
+}
 
 Future<void> pumpApp(
   WidgetTester tester, {

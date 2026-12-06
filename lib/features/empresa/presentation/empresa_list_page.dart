@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:obrigacoes_frontend/core/http/api_exception.dart';
@@ -13,8 +15,27 @@ import 'package:obrigacoes_frontend/shared/widgets/paginacao_bar.dart';
 import 'package:obrigacoes_frontend/shared/widgets/situacao_chip.dart';
 import 'package:obrigacoes_frontend/shared/widgets/tabela_dados.dart';
 
-class EmpresaListPage extends ConsumerWidget {
+class EmpresaListPage extends ConsumerStatefulWidget {
   const new({super.key});
+
+  @override
+  ConsumerState<EmpresaListPage> createState() => _EmpresaListPageState();
+}
+
+class _EmpresaListPageState extends ConsumerState<EmpresaListPage> {
+  @override
+  void initState() {
+    super.initState();
+    // O provider guarda a última carga entre as navegações. Ao voltar para a
+    // tela, busca de novo mantendo filtro e página. Na primeira entrada o
+    // build() do controller já está buscando, então não repete a chamada.
+    if (ref.read(empresaListProvider).hasValue) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(ref.read(empresaListProvider.notifier).recarregar());
+      });
+    }
+  }
 
   Future<void> _alternarSituacao(
     BuildContext context,
@@ -95,7 +116,7 @@ class EmpresaListPage extends ConsumerWidget {
       );
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final lista = ref.watch(empresaListProvider);
     final controlador = ref.read(empresaListProvider.notifier);
     final filtro = controlador.filtro;

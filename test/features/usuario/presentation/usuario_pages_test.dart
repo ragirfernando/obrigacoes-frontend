@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:obrigacoes_frontend/core/http/api_exception.dart';
 import 'package:obrigacoes_frontend/core/models/situacao.dart';
+import 'package:obrigacoes_frontend/features/empresa/data/empresa.dart';
 import 'package:obrigacoes_frontend/features/usuario/data/usuario.dart';
 
 import '../../../support/pump_app.dart';
@@ -41,6 +42,22 @@ void main() {
   Finder campo(String rotulo) => find.widgetWithText(TextFormField, rotulo);
 
   group('listagem', () {
+    testWidgets('recarrega ao voltar para a tela', (tester) async {
+      final empresas = MockEmpresaRepository();
+      when(empresas.listar).thenAnswer((_) async => paginaDe(<Empresa>[]));
+      await pumpApp(
+        tester,
+        usuarios: repositorio,
+        empresas: empresas,
+        rota: '/usuarios',
+      );
+
+      await navegarPara(tester, '/empresas');
+      await navegarPara(tester, '/usuarios');
+
+      verify(() => repositorio.listar()).called(2);
+    });
+
     testWidgets('mostra a situação Ativo/Inativo de cada usuário', (
       tester,
     ) async {

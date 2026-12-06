@@ -5,6 +5,7 @@ import 'package:obrigacoes_frontend/core/http/api_exception.dart';
 import 'package:obrigacoes_frontend/core/models/situacao.dart';
 import 'package:obrigacoes_frontend/features/empresa/data/empresa.dart';
 import 'package:obrigacoes_frontend/features/empresa/presentation/empresa_filtro_bar.dart';
+import 'package:obrigacoes_frontend/features/usuario/data/usuario.dart';
 
 import '../../../support/pump_app.dart';
 
@@ -50,6 +51,26 @@ void main() {
   Finder campo(String rotulo) => find.widgetWithText(TextFormField, rotulo);
 
   group('listagem', () {
+    testWidgets('recarrega ao voltar para a tela, mantendo o filtro', (
+      tester,
+    ) async {
+      final usuarios = MockUsuarioRepository();
+      when(usuarios.listar).thenAnswer((_) async => paginaDe(<Usuario>[]));
+      await pumpApp(tester, empresas: repositorio, usuarios: usuarios);
+      await escolherSituacao(tester, 'Inativo');
+
+      await navegarPara(tester, '/usuarios');
+      await navegarPara(tester, '/empresas');
+
+      // Uma busca ao aplicar o filtro e outra ao voltar, com o mesmo filtro.
+      verify(
+        () => repositorio.listar(
+          filtro: const EmpresaFiltro(situacao: Situacao.inativo),
+        ),
+      ).called(2);
+      expect(find.text('Velha S/A'), findsOneWidget);
+    });
+
     testWidgets('mostra a situação Ativo/Inativo de cada empresa', (
       tester,
     ) async {

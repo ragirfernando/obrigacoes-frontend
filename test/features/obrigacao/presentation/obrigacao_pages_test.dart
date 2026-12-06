@@ -6,11 +6,13 @@ import 'package:mocktail/mocktail.dart';
 import 'package:obrigacoes_frontend/core/http/api_exception.dart';
 import 'package:obrigacoes_frontend/core/models/situacao.dart';
 import 'package:obrigacoes_frontend/core/utils/arquivos.dart';
+import 'package:obrigacoes_frontend/core/utils/datas.dart';
 import 'package:obrigacoes_frontend/features/empresa/data/empresa.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/anexo.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/historico_status.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/obrigacao.dart';
 import 'package:obrigacoes_frontend/features/obrigacao/data/status_obrigacao.dart';
+import 'package:obrigacoes_frontend/features/obrigacao/presentation/obrigacao_form_dialog.dart';
 import 'package:obrigacoes_frontend/features/usuario/data/usuario.dart';
 
 import '../../../support/pump_app.dart';
@@ -20,6 +22,16 @@ final _pendente = Obrigacao(
   titulo: 'DCTF março',
   descricao: 'Entregar até o dia 20',
   dataVencimento: DateTime(2026, 3, 20),
+  status: StatusObrigacao.pendente,
+  empresa: const EmpresaResumo(id: 1, razaoSocial: 'Acme Ltda'),
+  responsavel: const ResponsavelResumo(id: 2, nome: 'Ana Souza'),
+);
+// Vence bem no futuro: continua válida para edição em qualquer dia de hoje.
+final _pendenteEmDia = Obrigacao(
+  id: 5,
+  titulo: 'DCTF março',
+  descricao: 'Entregar até o dia 20',
+  dataVencimento: DateTime(2099, 3, 20),
   status: StatusObrigacao.pendente,
   empresa: const EmpresaResumo(id: 1, razaoSocial: 'Acme Ltda'),
   responsavel: const ResponsavelResumo(id: 2, nome: 'Ana Souza'),
@@ -183,6 +195,17 @@ void main() {
   }
 
   group('listagem', () {
+    testWidgets('recarrega ao voltar para a tela', (tester) async {
+      when(() => empresas.listar())
+          .thenAnswer((_) async => paginaDe(<Empresa>[]));
+      await abrirLista(tester);
+
+      await navegarPara(tester, '/empresas');
+      await navegarPara(tester, '/obrigacoes');
+
+      verify(() => obrigacoes.listar()).called(2);
+    });
+
     testWidgets('mostra título, empresa, responsável e status', (tester) async {
       await abrirLista(tester);
 
@@ -384,6 +407,24 @@ void main() {
       verifyNever(() => obrigacoes.cadastrar(any()));
     });
 
+    testWidgets('não deixa escolher vencimento anterior a hoje', (
+      tester,
+    ) async {
+      await abrirNovo(tester);
+
+      await tester.tap(find.text('Vencimento *'));
+      await tester.pumpAndSettle();
+      final ontem = hoje().subtract(const Duration(days: 1));
+
+      // O calendário abre em hoje e não oferece o dia anterior.
+      expect(find.text('${hoje().day}'), findsWidgets);
+      final calendario = tester.widget<CalendarDatePicker>(
+        find.byType(CalendarDatePicker),
+      );
+      expect(calendario.firstDate, hoje());
+      expect(calendario.firstDate.isAfter(ontem), isTrue);
+    });
+
     testWidgets('só pesquisa com 2 ou mais caracteres', (tester) async {
       await abrirNovo(tester);
 
@@ -472,9 +513,59 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
 
+    testWidgets('edição de obrigação vencida mantém o vencimento', (
+      tester,
+    ) async {
+      when(() => obrigacoes.atualizar(any(), any()))
+          .thenAnswer((_) async => _pendente);
+      await abrirLista(tester);
+
+      // _pendente venceu em 2026-03-20, antes de hoje: muda só o título.
+      await tester.tap(find.byTooltip('Editar').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Título *'),
+        'Título corrigido',
+      );
+      await tester.tap(find.text('Salvar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(erroVencimentoAnterior), findsNothing);
+      final dados =
+          verify(() => obrigacoes.atualizar(any(), captureAny()))
+                  .captured
+                  .single
+              as ObrigacaoForm;
+      expect(dados.titulo, 'Título corrigido');
+      expect(dados.dataVencimento, _pendente.dataVencimento);
+    });
+
+    testWidgets('na edição, o calendário não oferece datas passadas', (
+      tester,
+    ) async {
+      await abrirLista(tester);
+      await tester.tap(find.byTooltip('Editar').first);
+      await tester.pumpAndSettle();
+
+      // O calendário abre em hoje, mesmo com o vencimento antigo no campo.
+      await tester.tap(find.text('Vencimento *'));
+      await tester.pumpAndSettle();
+      final calendario = tester.widget<CalendarDatePicker>(
+        find.byType(CalendarDatePicker),
+      );
+      expect(calendario.firstDate, hoje());
+      expect(calendario.initialDate, hoje());
+    });
+
     testWidgets('edita: abre preenchido e mantém o modal se a API recusar', (
       tester,
     ) async {
+      when(
+        () => obrigacoes.listar(
+          filtro: any(named: 'filtro'),
+          pagina: any(named: 'pagina'),
+        ),
+      ).thenAnswer((_) async => paginaDe([_pendenteEmDia]));
       when(() => obrigacoes.atualizar(5, any())).thenAnswer(
         (_) async => throw const ApiException(
           'Empresa inativa não pode ser vinculada a uma obrigação.',
